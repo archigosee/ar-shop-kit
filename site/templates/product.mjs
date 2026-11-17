@@ -1,0 +1,117 @@
+import { html, jsonForScript, raw } from '../../tools/lib/html.mjs';
+import { formatBytes } from '../../tools/lib/rules.mjs';
+import { plain, STRINGS, t, tx } from '../i18n.mjs';
+import { footer, layout, priceText, sizeText, topBar } from './layout.mjs';
+import { viewerAttributes } from './viewer.mjs';
+
+const AR_ICON = raw(
+  '<svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Zm0 9 7.3-4.1M12 12v8.6M12 12 4.7 7.9"/></svg>',
+);
+
+const name = (value, lang) => (typeof value === 'string' ? value : value?.[lang] || value?.en || value?.am || '');
+
+function dimsList(d) {
+  const row = (key, value) => html`<div class="dims__row"><dt>${t(key)}</dt><dd><b>${value}</b> ${t('cm')}</dd></div>`;
+  return html`<dl class="dims" aria-label="${plain('size', 'en')}">${row('width', d.width)}${row('depth', d.depth)}${row('height', d.height)}</dl>`;
+}
+
+function contactButtons(ctx, shop, product, lang) {
+  if (!shop.telegram && !shop.phone) return '';
+  const message = `${STRINGS.askAbout[lang]} ${name(product.name, lang)} ${ctx.abs(`/p/${product.code}/`)}`;
+  return html`<div class="contact">
+    ${shop.telegram ? html`<a class="btn" data-contact="tg" href="https://t.me/${shop.telegram}?text=${encodeURIComponent(message)}" rel="noopener">${t('askTelegram')}</a>` : ''}
+    ${shop.phone ? html`<a class="btn btn--quiet" data-contact="call" href="tel:${shop.phone}">${t('callShop')} <span class="num">${shop.phone}</span></a>` : ''}
+  </div>`;
+}
+
+/**
+ * One product: the picture, the 3D view, the room view, the measurements, how to reach the seller.
+ * `files` comes from the build: { modelUrl, bytes, posterUrl, ogUrl, qrUrl }.
+ */
+export function productPage({ ctx, shop, product, files }) {
+  const lang = shop.defaultLang === 'en' ? 'en' : 'am';
+  const d = product.dimensionsCm;
+  const path = `/p/${product.code}/`;
+  const both = [name(product.name, 'am'), name(product.name, 'en')].filter((v, i, all) => v && all.indexOf(v) === i).join(' · ');
+  const title = `${both} — ${name(shop.name, lang)}`;
+  const description = `${sizeText(d)} cm. ${STRINGS.viewInRoom[lang]}.`;
+
+  if (product.active === false || shop.active === false) {
+    return layout({
+      ctx, title, description, path, lang, noindex: true, bodyClass: 'page-product', scripts: ['page.js'],
+      content: html`${topBar({ href: `/s/${shop.id}/`, label: tx(shop.name) })}
+<main class="wrap message">
+  <h1>${tx(product.name)}</h1>
+  <p>${t('unavailable')}</p>
+  ${shop.active === false ? '' : html`<p><a class="btn" href="/s/${shop.id}/">${t('seeShop')}</a></p>`}
+</main>
+${footer(ctx)}`,
+    });
+  }
+
+  const data = {
+    viewerScript: ctx.asset('vendor/model-viewer.min.js'),
+    draco: ctx.asset('vendor/draco/'),
+    viewerAttrs: viewerAttributes(product),
+    model: files.modelUrl,
+    bytes: files.bytes,
+    autoLoadMaxBytes: ctx.site.autoLoadMaxBytes ?? 2_000_000,
+    url: ctx.abs(path),
+    // Shown by Android's Scene Viewer above the model (it cuts the text at 60 characters).
+    title: {
+      en: `${name(product.name, 'en')} · ${sizeText(d)} cm`,
+      am: `${name(product.name, 'am')} · ${sizeText(d)} ${STRINGS.cm.am}`,
+    },
+    dims: d,
+  };
+
+  const content = html`${topBar({ href: `/s/${shop.id}/`, label: tx(shop.name) })}
+<main class="product">
+  <section class="viewer" id="viewer">
+    ${files.posterUrl
+      ? html`<img id="poster" class="viewer__poster" src="${files.posterUrl}" alt="${name(product.name, lang)}" width="720" height="720" decoding="async" fetchpriority="high">`
+      : html`<div id="poster" class="viewer__poster viewer__poster--empty" role="img" aria-label="${name(product.name, lang)}"></div>`}
+    <button id="load-3d" class="viewer__load" type="button">
+      <span class="when-idle">${t('show3d')} · <span class="num">${formatBytes(files.bytes)}</span></span>
+      <span class="when-loading">${t('loading')}</span>
+    </button>
+    <span data-units hidden> ${t('cm')}</span>
+  </section>
+
+  <div class="product__info">
+    <div class="actions">
+      <button id="ar-button" class="btn btn--primary btn--big" type="button" hidden>${AR_ICON} ${t('viewInRoom')}</button>
+      <p id="ar-hint" class="hint" hidden>${t('realSize')} ${t('arHow')}</p>
+      <div class="notice" data-notice="noAr" hidden>${t('noAr')}</div>
+      <div class="notice" data-notice="arFailed" hidden>${t('arFailed')}</div>
+      <div class="notice" data-notice="inAppAndroid" hidden>${t('inAppAndroid')} <a id="open-in-chrome" class="btn btn--small" href="${path}">${t('openInChrome')}</a></div>
+      <div class="notice" data-notice="inAppIos" hidden>${t('inAppIos')}</div>
+      <div class="notice notice--warn" data-notice="loadFailed" hidden>${t('loadFailed')} <button class="btn btn--small" type="button" data-reload>${t('tryAgain')}</button></div>
+      <div class="notice" data-notice="no3d" hidden>${t('no3d')}</div>
+      <p id="rotate-hint" class="hint hint--quiet" hidden>${t('rotateHint')}</p>
+    </div>
+
+    <h1 class="product__name">${tx(product.name)}</h1>
+    ${typeof product.priceEtb === 'number' ? html`<p class="price"><b class="num">${priceText(product.priceEtb)}</b> ${t('birr')}</p>` : ''}
+    ${dimsList(d)}
+    <label class="check" hidden><input type="checkbox" id="size-toggle"> <span>${t('showSizes')}</span></label>
+    ${product.description ? html`<p class="product__text">${tx(product.description)}</p>` : ''}
+    ${contactButtons(ctx, shop, product, lang)}
+    <aside class="desktop-qr">
+      <img src="${files.qrUrl}" alt="" width="132" height="132" loading="lazy">
+      <p>${t('scanCta')}</p>
+    </aside>
+  </div>
+</main>
+${footer(ctx, product.credit ? html`<p class="credit">${t('modelCredit')} ${product.credit}</p>` : '')}
+<script type="application/json" id="product-data">${jsonForScript(data)}</script>`;
+
+  return layout({
+    ctx, title, description, path, lang,
+    image: files.ogUrl ? ctx.abs(files.ogUrl) : undefined,
+    bodyClass: 'page-product',
+    body: { shop: shop.id, code: product.code },
+    scripts: ['product.js'],
+    content,
+  });
+}

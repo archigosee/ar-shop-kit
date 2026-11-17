@@ -1,0 +1,19 @@
+{
+  "brand": {
+    "en": "Bete 3D",
+    "am": "ቤቴ 3D"
+  },
+  "baseUrl": "http://localhost:8787",
+  "defaultLang": "am",
+  "contact": {
+    "telegram": ""
+  },
+  "demoShop": "demo-furniture",
+  "featuredProduct": "",
+  "autoLoadMaxBytes": 2000000,
+  "pricing": {
+    "hourlyRateEtb": 0,
+    "toolCostPerModelEtb": 0,
+    "multiplier": 3
+  }
+}

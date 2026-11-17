@@ -1,0 +1,171 @@
+/**
+ * Browser smoke test: build the real site, serve it, and drive it like a phone would.
+ * It proves the pages work and the numbers are recorded. It cannot prove AR works:
+ * a desktop browser has no camera tracking, so the test stops at "the phone was handed
+ * the right AR request". Skipped when no Chrome or Edge is installed.
+ */
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { openSqlite } from '../api/sqlite.mjs';
+import { PHONE } from '../tools/commands/shots.mjs';
+import { buildSite } from '../tools/lib/build.mjs';
+import { DIRS } from '../tools/lib/paths.mjs';
+import { findBrowser, launchBrowser } from '../tools/lib/posters.mjs';
+import { startServer } from '../tools/lib/server.mjs';
+
+const skip = findBrowser() ? false : 'no Chrome or Edge on this computer';
+let tmp;
+let db;
+let server;
+let browser;
+let base;
+let shop;
+let product;
+
+before(async () => {
+  if (skip) return;
+  tmp = await mkdtemp(path.join(os.tmpdir(), 'ar-kit-e2e-'));
+  const built = await buildSite({ dirs: { ...DIRS, dist: path.join(tmp, 'dist') } });
+  shop = built.shops.find((candidate) => candidate.active !== false && candidate.products.length);
+  product = shop.products.find((candidate) => candidate.active !== false);
+  db = openSqlite(path.join(tmp, 'data.sqlite'));
+  server = await startServer({ root: path.join(tmp, 'dist'), db, adminToken: 'e2e', port: 0 });
+  base = `http://127.0.0.1:${server.port}`;
+  browser = await launchBrowser();
+});
+
+after(async () => {
+  if (skip) return;
+  await browser?.close();
+  await server?.close();
+  db?.close();
+  await rm(tmp, { recursive: true, force: true });
+});
+
+async function phonePage() {
+  const page = await browser.newPage();
+  await page.setViewport(PHONE.viewport);
+  await page.setUserAgent(PHONE.userAgent);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.errors = errors;
+  return page;
+}
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const eventTypes = async (session) => (await db.all('SELECT type FROM events WHERE session = ? ORDER BY id', [session])).map((row) => row.type);
+const sessionOf = (page) => page.evaluate(() => sessionStorage.getItem('sid'));
+
+test('product page: 3D loads, AR is offered, and the phone is handed a true-size AR request', { skip, timeout: 120000 }, async () => {
+  const page = await phonePage();
+  // Catch the link the page "taps" to open Android's Scene Viewer instead of following it.
+  await page.evaluateOnNewDocument(() => {
+    HTMLAnchorElement.prototype.click = function () {
+      window.__tapped = this.getAttribute('href');
+    };
+  });
+  await page.goto(`${base}/p/${product.code}/?s=qr`, { waitUntil: 'load' });
+  await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
+  await page.waitForSelector('#ar-button:not([hidden])', { timeout: 10000 });
+  assert.equal(await page.$eval('html', (el) => el.dataset.lang), shop.defaultLang ?? 'am');
+  assert.equal(await page.$eval('#load-3d', (el) => el.hidden), true, 'the "Show in 3D" button goes away once loaded');
+
+  await page.click('#ar-button');
+  const intent = await page.evaluate(() => window.__tapped);
+  assert.match(intent, /^intent:\/\/arvr\.google\.com\/scene-viewer\//);
+  const query = new URLSearchParams(intent.slice(intent.indexOf('?') + 1, intent.indexOf('#Intent')));
+  assert.equal(query.get('resizable'), 'false', 'the customer must not be able to resize the product in AR');
+  assert.equal(query.get('mode'), 'ar_preferred');
+  assert.match(query.get('file'), new RegExp(`^${base}/m/.+\\.glb`));
+  assert.equal(query.get('link'), `http://localhost:8787/p/${product.code}/`.replace('http://localhost:8787', new URL(query.get('link')).origin));
+  assert.ok(query.get('title').includes(String(product.dimensionsCm.width)), 'the AR title carries the measurements');
+
+  // No AR app exists on a desktop, so the page should notice and say so instead of failing silently.
+  await page.waitForSelector('[data-notice="arFailed"]:not([hidden])', { timeout: 10000 });
+  const types = await eventTypes(await sessionOf(page));
+  for (const expected of ['open', 'load', 'cap', 'ar_tap', 'ar_fail']) assert.ok(types.includes(expected), `missing "${expected}" in ${types}`);
+  const [row] = await db.all("SELECT source, shop, product FROM events WHERE type = 'open' AND session = ?", [await sessionOf(page)]);
+  assert.deepEqual({ ...row }, { source: 'qr', shop: shop.id, product: product.code });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('language switch flips the page and is remembered; measurements can be drawn on the model', { skip, timeout: 120000 }, async () => {
+  const page = await phonePage();
+  await page.goto(`${base}/p/${product.code}/`, { waitUntil: 'load' });
+  await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
+  const visible = () => page.$eval('.product__name', (el) => [...el.querySelectorAll('span')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.lang));
+  const first = (await visible())[0];
+  await page.click('[data-lang-toggle]');
+  const second = (await visible())[0];
+  assert.notEqual(first, second);
+  await page.reload({ waitUntil: 'load' });
+  assert.equal((await visible())[0], second, 'the choice survives a reload');
+
+  await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
+  await page.click('#size-toggle');
+  await wait(500);
+  const labels = await page.$$eval('#viewer .dim b', (els) => els.map((el) => el.textContent));
+  assert.deepEqual(labels.sort(), [product.dimensionsCm.width, product.dimensionsCm.depth, product.dimensionsCm.height].map(String).sort());
+  const drawn = await page.$$eval('#viewer .dim-lines line', (els) => els.filter((el) => el.getAttribute('x1') !== null).length);
+  assert.equal(drawn, 3);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('a laptop gets the 3D view and a QR code instead of an AR button', { skip, timeout: 120000 }, async () => {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36');
+  await page.goto(`${base}/p/${product.code}/`, { waitUntil: 'load' });
+  await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
+  await wait(4500);
+  assert.equal(await page.$eval('#ar-button', (el) => el.hidden), true);
+  assert.equal(await page.$eval('.desktop-qr', (el) => getComputedStyle(el).display), 'flex');
+  assert.equal(await page.$$eval('[data-notice]:not([hidden])', (els) => els.length), 0, 'a laptop gets no "your phone cannot" message');
+  await page.close();
+});
+
+test('catalogue lists the active products; ?notrack=1 keeps a device out of the numbers', { skip, timeout: 60000 }, async () => {
+  const page = await phonePage();
+  await page.goto(`${base}/s/${shop.id}/?notrack=1`, { waitUntil: 'load' });
+  const cards = await page.$$eval('.card', (els) => els.map((el) => el.getAttribute('href')));
+  assert.deepEqual(cards, shop.products.filter((p) => p.active !== false).map((p) => `/p/${p.code}/`));
+  await wait(300);
+  assert.deepEqual(await eventTypes(await sessionOf(page)), []);
+  await page.goto(`${base}/s/${shop.id}/?notrack=0`, { waitUntil: 'load' });
+  await wait(300);
+  assert.deepEqual(await eventTypes(await sessionOf(page)), ['open']);
+  await page.close();
+});
+
+test('phone census: detects the phone, times the 3D load, records the answer, and saves', { skip, timeout: 120000 }, async () => {
+  const page = await phonePage();
+  await page.evaluateOnNewDocument(() => {
+    HTMLAnchorElement.prototype.click = function () {};
+  });
+  await page.goto(`${base}/census/`, { waitUntil: 'load' });
+  await page.waitForSelector('#load-ok:not([hidden])', { timeout: 60000 });
+  await page.waitForSelector('#ar-button:not([hidden])', { timeout: 10000 });
+  assert.equal(await page.$eval('#label', (el) => el.value), 'Pixel 7');
+  await page.click('#ar-button');
+  await page.click('[data-answer="3d-only"]');
+  await page.type('#note', 'e2e test');
+  await page.click('#save');
+  await page.waitForSelector('#saved:not([hidden])', { timeout: 10000 });
+  const rows = await db.all('SELECT label, platform, loaded, can_ar, ar_tapped, ar_answer, note FROM census', []);
+  assert.equal(rows.length, 1);
+  assert.deepEqual({ ...rows[0] }, { label: 'Pixel 7', platform: 'Android 13', loaded: 1, can_ar: 1, ar_tapped: 1, ar_answer: '3d-only', note: 'e2e test' });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('an unknown address gets the bilingual "not found" page with a 404 status', { skip, timeout: 60000 }, async () => {
+  const page = await phonePage();
+  const response = await page.goto(`${base}/p/nosuch/`, { waitUntil: 'load' });
+  assert.equal(response.status(), 404);
+  assert.ok((await page.content()).includes('This page does not exist.'));
+  await page.close();
+});

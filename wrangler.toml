@@ -1,0 +1,15 @@
+# Cloudflare Pages settings (free plan). Read by:
+#   npx wrangler pages dev      - run the site AND the collector on this computer, like production
+#   npx wrangler pages deploy   - publish dist/ and functions/ to Cloudflare
+# Step by step: docs/deploy.md
+name = "bete-3d"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+
+# The free D1 database that stores visits and census results.
+# Create it once with:  npx wrangler d1 create bete-3d
+# then paste the database_id it prints below.
+[[d1_databases]]
+binding = "DB"
+database_name = "bete-3d"
+database_id = "00000000-0000-0000-0000-000000000000"
