@@ -1,0 +1,227 @@
+{
+  "id": "demo-furniture",
+  "name": {
+    "en": "Demo Furniture",
+    "am": "ዴሞ ፈርኒቸር"
+  },
+  "area": {
+    "en": "Bole, Addis Ababa",
+    "am": "ቦሌ፣ አዲስ አበባ"
+  },
+  "defaultLang": "am",
+  "active": true,
+  "products": [
+    {
+      "code": "jq7yv",
+      "name": {
+        "en": "Velvet sofa, 3 seats",
+        "am": "ቬልቬት ሶፋ፣ 3 መቀመጫ"
+      },
+      "category": "sofa",
+      "priceEtb": 185000,
+      "dimensionsCm": {
+        "width": 219,
+        "depth": 102,
+        "height": 79
+      },
+      "model": "demo-velvet-sofa.glb",
+      "description": {
+        "en": "Deep-buttoned velvet with turned legs. Seats three.",
+        "am": "በጥልቅ የተሰፋ ቬልቬት፣ ባለ ቅርጽ እግሮች። ሦስት ሰው ያስቀምጣል።"
+      },
+      "credit": "GlamVelvetSofa by Wayfair LLC (Eric Chadwick), CC BY 4.0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "bqb6q",
+      "name": {
+        "en": "Leather sofa with wood frame",
+        "am": "የቆዳ ሶፋ ከእንጨት ፍሬም ጋር"
+      },
+      "category": "sofa",
+      "priceEtb": 240000,
+      "dimensionsCm": {
+        "width": 273,
+        "depth": 92,
+        "height": 112
+      },
+      "model": "demo-leather-sofa.glb",
+      "credit": "Sheen Wood Leather Sofa: original by Fran Calvente (CC0); improvements by Darmstadt Graphics Group GmbH (Eric Chadwick), CC BY 4.0. Textures converted and resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "4nkbz",
+      "name": {
+        "en": "Velvet accent chair",
+        "am": "ቬልቬት ወንበር"
+      },
+      "category": "chair",
+      "priceEtb": 38000,
+      "dimensionsCm": {
+        "width": 83,
+        "depth": 57,
+        "height": 69
+      },
+      "model": "demo-velvet-chair.glb",
+      "credit": "Sheen Chair by Wayfair LLC (Eric Chadwick), CC0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "4mjtj",
+      "name": {
+        "en": "Damask chair, purple and gold",
+        "am": "ዳማስክ ወንበር፣ ወይን ጠጅና ወርቃማ"
+      },
+      "category": "chair",
+      "priceEtb": 42000,
+      "dimensionsCm": {
+        "width": 83,
+        "depth": 57,
+        "height": 69
+      },
+      "model": "demo-damask-chair.glb",
+      "credit": "Chair Damask Purplegold by Wayfair (Eric Chadwick), CC BY 4.0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "xu6mg",
+      "name": {
+        "en": "Wardrobe, 3 doors",
+        "am": "ቁም ሳጥን፣ 3 በር"
+      },
+      "category": "wardrobe",
+      "priceEtb": 68000,
+      "dimensionsCm": {
+        "width": 180,
+        "depth": 60,
+        "height": 210
+      },
+      "model": "demo-wardrobe.glb",
+      "description": {
+        "en": "Made to order. Depth includes the handles.",
+        "am": "በትዕዛዝ የሚሠራ። ጥልቀቱ እጀታዎቹን ይጨምራል።"
+      },
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "rxq4x",
+      "name": {
+        "en": "Bed for a 160 x 200 mattress",
+        "am": "አልጋ፣ ለ160 x 200 ፍራሽ"
+      },
+      "category": "bed",
+      "priceEtb": 95000,
+      "dimensionsCm": {
+        "width": 170,
+        "depth": 210,
+        "height": 110
+      },
+      "model": "demo-bed.glb",
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "xycgs",
+      "name": {
+        "en": "Dining table, 6 seats",
+        "am": "የምግብ ጠረጴዛ፣ ለ6 ሰው"
+      },
+      "category": "table",
+      "priceEtb": 54000,
+      "dimensionsCm": {
+        "width": 160,
+        "depth": 90,
+        "height": 75
+      },
+      "model": "demo-dining-table.glb",
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "hne29",
+      "name": {
+        "en": "Dining chair",
+        "am": "የምግብ ወንበር"
+      },
+      "category": "chair",
+      "priceEtb": 6500,
+      "dimensionsCm": {
+        "width": 45,
+        "depth": 50,
+        "height": 90
+      },
+      "model": "demo-dining-chair.glb",
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "g4fyq",
+      "name": {
+        "en": "Bookshelf, 5 levels",
+        "am": "የመጽሐፍ መደርደሪያ፣ 5 ደረጃ"
+      },
+      "category": "shelf",
+      "priceEtb": 22000,
+      "dimensionsCm": {
+        "width": 90,
+        "depth": 30,
+        "height": 180
+      },
+      "model": "demo-bookshelf.glb",
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    },
+    {
+      "code": "6ydjh",
+      "name": {
+        "en": "TV stand",
+        "am": "የቲቪ ማስቀመጫ"
+      },
+      "category": "tv-stand",
+      "priceEtb": 31000,
+      "dimensionsCm": {
+        "width": 150,
+        "depth": 40,
+        "height": 55
+      },
+      "model": "demo-tv-stand.glb",
+      "active": true,
+      "made": {
+        "method": "generator",
+        "date": "2026-11-16"
+      }
+    }
+  ]
+}

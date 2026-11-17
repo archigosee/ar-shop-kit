@@ -1,0 +1,8 @@
+node_modules/
+dist/
+var/
+reports/
+.wrangler/
+.dev.vars
+# Raw drafts and downloads can be large; keep only the prepared models in models/.
+models/src/
