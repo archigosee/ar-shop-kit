@@ -100,7 +100,7 @@ The 3D/AR viewer is Google's open-source `<model-viewer>` 4.4.0, copied from `no
 10. **Honesty in pages and reports:** never quote Western AR conversion statistics; the page cannot see inside
     Scene Viewer or Quick Look, so "AR opened" means "the phone left the page for its AR viewer".
 11. `dist/` is wiped on every build; never hand-edit it. The build refuses any output folder not named `dist`.
-12. Do not commit or push unless asked. This folder is not a git repository yet.
+12. Do not commit or push unless asked. Git repo on branch `main`, no remote.
 
 ## How to verify changes
 
@@ -119,7 +119,7 @@ The 3D/AR viewer is Google's open-source `<model-viewer>` 4.4.0, copied from `no
 - `node:sqlite` is used for the local database (built into Node 22; its "experimental" warning is silenced in `api/sqlite.mjs`).
 - In bash tool calls, always `cd "C:/Users/Dz/Downloads/AR"` first; a stray `cd` changes the session's working directory.
 
-## Status and plan (updated 2026-11-17, end of the second session)
+## Status and plan (updated 2026-11-17, third session)
 
 ### Done and verified
 
@@ -138,22 +138,25 @@ The 3D/AR viewer is Google's open-source `<model-viewer>` 4.4.0, copied from `no
 
 ### Not verified
 
-- **Cloudflare deploy** (`functions/api/[[path]].js`, `api/d1.mjs`, `wrangler.toml`): downloading wrangler was blocked
-  by the permission system in this session, so it never ran. The first `npx wrangler pages dev` or deploy is the test.
-  `compatibility_date` and the placeholder `database_id` in `wrangler.toml` may need changing.
+- **Cloudflare deploy, online part.** Locally verified on 2026-11-17: `npx wrangler@4 pages dev` (4.164.0) served
+  pages, models and headers, and the function wrote and read a local D1 database; `report`/`census --api` worked.
+  Still unrun, because they need the user's Cloudflare login: `wrangler login`, `d1 create` (then paste the real
+  `database_id` into `wrangler.toml`), `pages project create`, `secret put ADMIN_TOKEN`, `pages deploy`.
+  On Windows, stopping a background `pages dev` leaves `workerd`/node children running: kill them before deleting `.wrangler/`.
 - AR on a real phone, AR inside Telegram's browser, the `/lab/` format question: only phones can answer these.
 
 ### Build report
 
 The build report Claude Doc is complete (all 8 sections, with an architecture diagram):
 https://claude.ai/artifact/DLarKzLc5JsXgwkRvvWsX9 (doc id `63e9a819-dc17-4cec-935c-a58038e87a54`, body node
-`ad3a49ba-b4c6`, last written at rev 9). If the code changes, update the matching section there too; read it with
+`ad3a49ba-b4c6`, last written at rev 11). If the code changes, update the matching section there too; read it with
 `sinceRev` first, because the user may have edited it.
 
 ### To do next (only when the user asks)
 
-1. Help with the phone census results, the `/lab/` results, and the first Cloudflare deploy (`docs/deploy.md`).
-2. `git init` and a first commit.
+1. Finish the first Cloudflare deploy (`docs/deploy.md`): the user runs `! npx wrangler@4 login`, then Claude runs the rest.
+2. Help with the phone census results and the `/lab/` results once the site is live.
+   (Git: repo initialised on branch `main`, first commit 29a21a5 on 2026-11-17. Commit only when asked.)
 3. Phase 3 items (seller upload, Telegram bot, Go API) wait for the plan's gates.
 
 ### Known limits to tell the user
