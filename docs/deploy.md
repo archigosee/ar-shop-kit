@@ -20,29 +20,33 @@ so never print price tags with it.
 ## 2. Real use: Cloudflare Pages and D1
 
 Cloudflare's free plan hosts the pages and models, and runs the visit counter (`functions/`) with a free
-D1 database. You need a free Cloudflare account. These steps were written from Cloudflare's documentation
-and **have not been run yet**: the first deploy is the test.
+D1 database. You need a free Cloudflare account.
+
+Tested on this computer on 2026-11-17 with `npx wrangler@4 pages dev` (wrangler 4.164.0): pages, models
+(`model/gltf-binary`), headers, events, census, the token-protected report, and `report`/`census --api` all
+worked against a local D1 database. The steps that need an account (login, `d1 create`, deploy) have not been
+run yet.
 
 One time:
 
 ```
-npx wrangler login
-npx wrangler d1 create bete-3d
+npx wrangler@4 login
+npx wrangler@4 d1 create bete-3d
 ```
 
 Copy the `database_id` it prints into `wrangler.toml`. Then create the project and set the admin token
 (a long random password; reports are read with it):
 
 ```
-npx wrangler pages project create bete-3d --production-branch main
-npx wrangler pages secret put ADMIN_TOKEN --project-name bete-3d
+npx wrangler@4 pages project create bete-3d --production-branch main
+npx wrangler@4 pages secret put ADMIN_TOKEN --project-name bete-3d
 ```
 
 Every time you publish:
 
 ```
 node tools/cli.mjs build --url https://bete-3d.pages.dev
-npx wrangler pages deploy dist --project-name bete-3d
+npx wrangler@4 pages deploy dist --project-name bete-3d
 ```
 
 Run `deploy` from the project folder, so Cloudflare also picks up `functions/`. Check it worked:
@@ -55,7 +59,7 @@ node tools/cli.mjs report --shop bole-furniture --api https://bete-3d.pages.dev 
 node tools/cli.mjs census --api https://bete-3d.pages.dev --token <ADMIN_TOKEN>
 ```
 
-To test the Cloudflare version on this computer first: `npx wrangler pages dev`
+To test the Cloudflare version on this computer first: `npx wrangler@4 pages dev`
 (put `ADMIN_TOKEN=something` in a file named `.dev.vars` beside `wrangler.toml`).
 
 ### Your own address
