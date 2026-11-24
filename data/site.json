@@ -8,7 +8,11 @@
   "contact": {
     "telegram": ""
   },
-  "demoShop": "demo-furniture",
+  "demoShops": [
+    "demo-furniture",
+    "demo-appliances",
+    "demo-decor"
+  ],
   "featuredProduct": "",
   "autoLoadMaxBytes": 2000000,
   "pricing": {

@@ -1,4 +1,5 @@
 import { html } from '../../tools/lib/html.mjs';
+import { shopVertical } from '../../tools/lib/data.mjs';
 import { STRINGS, t, tx } from '../i18n.mjs';
 import { footer, layout, sizeText, topBar } from './layout.mjs';
 
@@ -6,8 +7,9 @@ import { footer, layout, sizeText, topBar } from './layout.mjs';
  * The front page: what you show a shop owner on your phone.
  * It sells their problems being solved, not "AR" - and promises only what the demo shows.
  * `featured` = { shop, product, files } for the product named in site.json, if any.
+ * `demoShops` = the demo catalogues to link, one button each, named by the kind of shop.
  */
-export function homePage({ ctx, featured, demoShop }) {
+export function homePage({ ctx, featured, demoShops = [] }) {
   const site = ctx.site;
   const lang = site.defaultLang === 'en' ? 'en' : 'am';
 
@@ -48,8 +50,15 @@ export function homePage({ ctx, featured, demoShop }) {
     </ol>
   </section>
 
+  ${demoShops.length > 1
+    ? html`<section>
+    <h2>${t('homeDemos')}</h2>
+    <p class="home__cta">${demoShops.map((shop) => html`<a class="btn" href="/s/${shop.id}/">${t(`v_${shopVertical(shop)}`)}</a>`)}</p>
+  </section>`
+    : ''}
+
   <p class="home__cta">
-    ${demoShop ? html`<a class="btn" href="/s/${demoShop.id}/">${t('homeDemo')}</a>` : ''}
+    ${demoShops.length === 1 ? html`<a class="btn" href="/s/${demoShops[0].id}/">${t('homeDemo')}</a>` : ''}
     ${site.contact?.telegram ? html`<a class="btn btn--primary" href="https://t.me/${site.contact.telegram}" rel="noopener">${t('homeContact')}</a>` : ''}
   </p>
 </main>

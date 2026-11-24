@@ -12,4 +12,4 @@ compatibility_date = "2026-10-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "bete-3d"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c45980f9-df08-4177-87a8-0f408a12eaba"

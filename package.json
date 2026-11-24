@@ -2,7 +2,7 @@
   "name": "ar-shop-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "AR service kit for furniture shops in Addis Ababa: true-size 3D models, product links, QR price tags, shop catalogues and a monthly report.",
+  "description": "AR service kit for shops in Addis Ababa (furniture first; also appliances, decor, crafts): true-size 3D models, product links, QR price tags, shop catalogues and a monthly report.",
   "type": "module",
   "engines": {
     "node": ">=22.13"

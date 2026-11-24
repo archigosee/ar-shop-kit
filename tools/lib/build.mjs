@@ -192,10 +192,17 @@ export async function buildSite({ baseUrl, dirs = DIRS } = {}) {
 
   const everything = shops.flatMap((shop) => shop.items.map((item) => ({ shop, ...item })));
   const isLive = (entry) => entry.product.active !== false && entry.shop.active !== false;
-  const featured = everything.find((entry) => entry.product.code === site.featuredProduct && isLive(entry)) ?? everything.find(isLive);
-  const demoShop = shops.find((shop) => shop.id === site.demoShop && shop.active !== false) ?? (featured ? featured.shop : undefined);
+  // Demo catalogues on the home page, in the order site.json lists them ("demoShop" is the older single form).
+  const demoIds = Array.isArray(site.demoShops) ? site.demoShops : site.demoShop ? [site.demoShop] : [];
+  const demoShops = demoIds.map((id) => shops.find((shop) => shop.id === id && shop.active !== false)).filter(Boolean);
+  const inFirstDemo = (entry) => isLive(entry) && entry.shop === demoShops[0];
+  const featured =
+    everything.find((entry) => entry.product.code === site.featuredProduct && isLive(entry)) ??
+    everything.find(inFirstDemo) ??
+    everything.find(isLive);
+  if (demoShops.length === 0 && featured) demoShops.push(featured.shop);
 
-  await writeText(out('index.html'), homePage({ ctx, featured, demoShop }));
+  await writeText(out('index.html'), homePage({ ctx, featured, demoShops }));
   await writeText(out('404.html'), notFoundPage({ ctx }));
   await page('/census/', censusPage({ ctx, sample: featured }));
   await page('/lab/', labPage({ ctx, variants: await labVariants({ dirs, out }) }));

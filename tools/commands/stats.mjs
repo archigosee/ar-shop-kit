@@ -43,8 +43,10 @@ export function modelStats(products, pricing = {}) {
 
 export async function run() {
   const site = await loadSite();
-  const products = allProducts(await loadShops()).map(({ product }) => product);
+  const entries = allProducts(await loadShops());
+  const products = entries.map(({ product }) => product);
   const stats = modelStats(products, site.pricing);
+  const demoTimed = entries.filter(({ shop, product }) => shop.demo === true && product.made?.minutes > 0 && product.made.method !== 'sample').length;
   console.log(`${products.length} product${products.length === 1 ? '' : 's'} in total, ${stats.timed} with a recorded time.`);
   if (stats.timed === 0) {
     console.log('No timed models yet. When you add a product, pass --method and --minutes (your real time, start to finish).');
@@ -56,6 +58,9 @@ export async function run() {
   }
   console.log(`  ${'all'.padEnd(10)} ${String(stats.timed).padStart(3)} models   average ${Math.round(stats.averageMinutes)} min   median ${Math.round(stats.medianMinutes)} min`);
   console.log(stats.underTwoHours ? '\nPhase 0 gate (under two hours per model): met.' : '\nPhase 0 gate (under two hours per model): NOT met yet.');
+  if (demoTimed > 0) {
+    console.log(`Careful: ${demoTimed} of these ${stats.timed} times belong to demo shops. Demo times can be estimates; only your own timed work counts for the gate.`);
+  }
   if (stats.costEtb == null) {
     console.log('Set "pricing.hourlyRateEtb" in data/site.json to see your cost per model and the lowest setup fee.');
   } else {

@@ -9,6 +9,7 @@
  * All wording lives in the page (both languages); this script only shows and hides it.
  */
 import { chromeIntentUrl, currentLang, device, initLang, track, xrSupport } from './common.js';
+import { checkFit, formatCm, parseCm } from './fit.js';
 
 initLang();
 track('open');
@@ -291,6 +292,42 @@ function drawSizeLines() {
     drawn++;
   }
   return drawn === ends.length;
+}
+
+/* ------------------------------------------------------- will it fit? */
+
+/** Nothing typed here is stored or sent: the sums run on the phone (fit.js). */
+var fitForm = document.getElementById('fit-form');
+if (fitForm) {
+  show(fitForm);
+  fitForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var space = {};
+    var inputs = fitForm.querySelectorAll('input');
+    for (var k = 0; k < inputs.length; k++) space[inputs[k].name] = parseCm(inputs[k].value);
+    showFit(checkFit(data.dims, space, data.placement));
+  });
+}
+
+function showFit(result) {
+  var out = document.getElementById('fit-result');
+  var verdicts = out.querySelectorAll('[data-verdict]');
+  for (var i = 0; i < verdicts.length; i++) verdicts[i].hidden = verdicts[i].dataset.verdict !== result.verdict;
+  var rows = out.querySelectorAll('[data-axis]');
+  for (var j = 0; j < rows.length; j++) {
+    var row = rows[j];
+    var found = null;
+    for (var r = 0; r < result.rows.length; r++) if (result.rows[r].axis === row.dataset.axis) found = result.rows[r];
+    row.hidden = !found;
+    if (!found) continue;
+    row.className = 'fit__row fit__row--' + found.state;
+    var states = row.querySelectorAll('[data-state]');
+    for (var s = 0; s < states.length; s++) states[s].hidden = states[s].dataset.state !== found.state;
+    var slots = row.querySelectorAll('[data-n]');
+    for (var n = 0; n < slots.length; n++) slots[n].textContent = formatCm(found.spare);
+  }
+  var walk = out.querySelector('[data-fit-walk]');
+  if (walk) walk.hidden = result.verdict === 'empty' || result.verdict === 'no';
 }
 
 /* ---------------------------------------------------- contact and retry */

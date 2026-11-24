@@ -32,6 +32,17 @@ export async function run(argv) {
   const shop = shops.find((candidate) => candidate.active !== false && candidate.products?.length);
   const product = shop?.products.find((candidate) => candidate.active !== false);
 
+  // "Will it fit?" on three kinds of product: the first one (all three sides), a wall item, a flat one.
+  const all = shops.filter((candidate) => candidate.active !== false).flatMap((candidate) => candidate.products ?? []).filter((candidate) => candidate.active !== false);
+  const wall = all.find((candidate) => candidate.placement === 'wall');
+  const flat = all.find((candidate) => candidate.placement !== 'wall' && candidate.dimensionsCm.height < 5);
+  const fill = (values) => async (page) => {
+    await page.click('#fit summary');
+    for (const [axis, value] of Object.entries(values)) await page.type(`#fit-${axis}`, String(value));
+    await page.click('#fit-form button[type=submit]');
+    await page.$eval('#fit', (el) => el.scrollIntoView());
+  };
+
   const dbFile = path.join(os.tmpdir(), `ar-shots-${process.pid}.sqlite`);
   const db = openSqlite(dbFile);
   const { port, close } = await startServer({ root: DIRS.dist, db, port: 0 });
@@ -49,8 +60,11 @@ export async function run(argv) {
           { name: 'product-en', path: `/p/${product.code}/?lang=en`, wait: loaded },
           { name: 'product-sizes', path: `/p/${product.code}/?lang=en`, wait: loaded, click: '#size-toggle' },
           { name: 'product-desktop', path: `/p/${product.code}/?lang=en`, wait: loaded, desktop: true },
+          { name: 'product-fit', path: `/p/${product.code}/`, act: fill({ width: product.dimensionsCm.width - 10, depth: product.dimensionsCm.depth + 1 }), view: true },
         ]
       : []),
+    ...(wall ? [{ name: 'product-fit-wall', path: `/p/${wall.code}/?lang=en`, act: fill({ width: wall.dimensionsCm.width + 40, height: wall.dimensionsCm.height + 30 }), view: true }] : []),
+    ...(flat ? [{ name: 'product-fit-flat', path: `/p/${flat.code}/?lang=en`, act: fill({ width: flat.dimensionsCm.depth + 10, depth: flat.dimensionsCm.width + 20 }), view: true }] : []),
     { name: 'census', path: '/census/', wait: "document.querySelector('#load-ok:not([hidden]), #load-bad:not([hidden])') !== null" },
     { name: 'lab', path: '/lab/' },
     { name: 'not-found', path: '/no-such-page/' },
@@ -78,8 +92,9 @@ export async function run(argv) {
           await page.click(entry.click);
           await new Promise((done) => setTimeout(done, 600));
         }
+        if (entry.act) await entry.act(page);
         // Scroll to the bottom and back so pictures that load lazily are in the screenshot.
-        await page.evaluate(async () => {
+        if (!entry.view) await page.evaluate(async () => {
           for (let y = 0; y < document.body.scrollHeight; y += 600) {
             window.scrollTo(0, y);
             await new Promise((done) => setTimeout(done, 80));
@@ -88,7 +103,8 @@ export async function run(argv) {
         });
         await new Promise((done) => setTimeout(done, 1200));
         const file = path.join(outDir, `${entry.name}.png`);
-        await page.screenshot({ path: file, fullPage: true });
+        // view: just what is on screen after the action (the answer), not the whole page.
+        await page.screenshot({ path: file, fullPage: !entry.view });
         const real = errors.filter((message) => !/favicon|404 \(Not Found\)/.test(message) || entry.name !== 'not-found');
         console.log(`  ${real.length ? 'WARN' : 'ok  '} ${entry.name.padEnd(16)} var/shots/${entry.name}.png${real.length ? `   page errors: ${real.join(' | ')}` : ''}`);
         if (real.length) failed++;

@@ -1,7 +1,8 @@
 import { html, jsonForScript, raw } from '../../tools/lib/html.mjs';
 import { formatBytes } from '../../tools/lib/rules.mjs';
-import { plain, STRINGS, t, tx } from '../i18n.mjs';
-import { footer, layout, priceText, sizeText, topBar } from './layout.mjs';
+import { fitAxes } from '../assets/fit.js';
+import { plain, STRINGS, t, tn, tx } from '../i18n.mjs';
+import { demoBanner, footer, layout, priceText, sizeText, topBar } from './layout.mjs';
 import { viewerAttributes } from './viewer.mjs';
 
 const AR_ICON = raw(
@@ -13,6 +14,43 @@ const name = (value, lang) => (typeof value === 'string' ? value : value?.[lang]
 function dimsList(d) {
   const row = (key, value) => html`<div class="dims__row"><dt>${t(key)}</dt><dd><b>${value}</b> ${t('cm')}</dd></div>`;
   return html`<dl class="dims" aria-label="${plain('size', 'en')}">${row('width', d.width)}${row('depth', d.depth)}${row('height', d.height)}</dl>`;
+}
+
+const FIT_LABEL = { width: 'fitSpaceWidth', depth: 'fitSpaceDepth', height: 'fitSpaceHeight' };
+
+/**
+ * "Will it fit?": the customer types the space they have; site/assets/fit.js compares it with the product.
+ * Without JavaScript the box still opens and says how to measure. Nothing typed is stored or sent.
+ */
+function fitBox(product) {
+  const axes = fitAxes(product.dimensionsCm, product.placement);
+  const how = product.placement === 'wall' ? 'fitHowWall' : axes.includes('height') ? 'fitHow' : 'fitHowFlat';
+  return html`<details class="fit" id="fit" data-axes="${axes.join(' ')}">
+  <summary>${t('fitTitle')}</summary>
+  <p>${t(how)}</p>
+  <p class="hint">${t('fitTools')} ${t('fitArToo')}</p>
+  <form class="fit__form" id="fit-form" novalidate hidden>
+    ${axes.map((axis) => html`<div class="field">
+      <label for="fit-${axis}">${t(FIT_LABEL[axis])} (${t('cm')})</label>
+      <input id="fit-${axis}" name="${axis}" type="text" inputmode="decimal" autocomplete="off" maxlength="7">
+    </div>`)}
+    <button class="btn btn--primary" type="submit">${t('fitCheck')}</button>
+  </form>
+  <div class="fit__result" id="fit-result" aria-live="polite">
+    <p class="fit__verdict" data-verdict="empty" hidden>${t('fitEmpty')}</p>
+    <p class="fit__verdict fit__verdict--yes" data-verdict="fits" hidden>${t('fitYes')}</p>
+    <p class="fit__verdict fit__verdict--tight" data-verdict="tight" hidden>${t('fitTight')}</p>
+    <p class="fit__verdict fit__verdict--yes" data-verdict="turned" hidden>${t('fitTurned')}</p>
+    <p class="fit__verdict fit__verdict--no" data-verdict="no" hidden>${t('fitNo')}</p>
+    <dl class="fit__rows">
+      ${axes.map((axis) => html`<div class="fit__row" data-axis="${axis}" hidden>
+        <dt>${t(axis)}</dt>
+        <dd><span data-state="spare">${tn('fitRowSpare')}</span><span data-state="tight">${tn('fitRowTight')}</span><span data-state="over">${tn('fitRowOver')}</span></dd>
+      </div>`)}
+    </dl>
+    ${product.placement === 'wall' || !axes.includes('height') ? '' : html`<p class="hint hint--quiet" data-fit-walk hidden>${t('fitWalk')}</p>`}
+  </div>
+</details>`;
 }
 
 function contactButtons(ctx, shop, product, lang) {
@@ -63,9 +101,11 @@ ${footer(ctx)}`,
       am: `${name(product.name, 'am')} · ${sizeText(d)} ${STRINGS.cm.am}`,
     },
     dims: d,
+    placement: product.placement === 'wall' ? 'wall' : 'floor',
   };
 
   const content = html`${topBar({ href: `/s/${shop.id}/`, label: tx(shop.name) })}
+${demoBanner(shop)}
 <main class="product">
   <section class="viewer" id="viewer">
     ${files.posterUrl
@@ -81,7 +121,7 @@ ${footer(ctx)}`,
   <div class="product__info">
     <div class="actions">
       <button id="ar-button" class="btn btn--primary btn--big" type="button" hidden>${AR_ICON} ${t('viewInRoom')}</button>
-      <p id="ar-hint" class="hint" hidden>${t('realSize')} ${t('arHow')}</p>
+      <p id="ar-hint" class="hint" hidden>${t('realSize')} ${t(product.placement === 'wall' ? 'arHowWall' : 'arHow')}</p>
       <div class="notice" data-notice="noAr" hidden>${t('noAr')}</div>
       <div class="notice" data-notice="arFailed" hidden>${t('arFailed')}</div>
       <div class="notice" data-notice="inAppAndroid" hidden>${t('inAppAndroid')} <a id="open-in-chrome" class="btn btn--small" href="${path}">${t('openInChrome')}</a></div>
@@ -95,6 +135,7 @@ ${footer(ctx)}`,
     ${typeof product.priceEtb === 'number' ? html`<p class="price"><b class="num">${priceText(product.priceEtb)}</b> ${t('birr')}</p>` : ''}
     ${dimsList(d)}
     <label class="check" hidden><input type="checkbox" id="size-toggle"> <span>${t('showSizes')}</span></label>
+    ${fitBox(product)}
     ${product.description ? html`<p class="product__text">${tx(product.description)}</p>` : ''}
     ${contactButtons(ctx, shop, product, lang)}
     <aside class="desktop-qr">

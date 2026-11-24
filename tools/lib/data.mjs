@@ -18,9 +18,27 @@ export const CODE_LENGTH = 5;
 export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const LANGS = Object.freeze(['am', 'en']);
-export const CATEGORIES = Object.freeze(['sofa', 'chair', 'table', 'bed', 'wardrobe', 'shelf', 'tv-stand', 'lamp', 'decor', 'other']);
+/** The kind of shop. It picks the wording on the shop's pages and which categories fit. */
+export const VERTICALS = Object.freeze(['furniture', 'appliances', 'decor', 'crafts', 'clothing', 'eyewear', 'other']);
+export const DEFAULT_VERTICAL = 'furniture';
+/** Categories that fit any kind of shop. */
+export const SHARED_CATEGORIES = Object.freeze(['decor', 'other']);
+export const CATEGORIES_BY_VERTICAL = Object.freeze({
+  furniture: ['sofa', 'chair', 'table', 'bed', 'wardrobe', 'shelf', 'tv-stand', 'cabinet'],
+  appliances: ['fridge', 'washing-machine', 'tv', 'stove', 'oven', 'microwave', 'speaker', 'water-dispenser'],
+  decor: ['lamp', 'mirror', 'wall-art', 'clock', 'rug', 'curtain', 'vase', 'plant'],
+  crafts: ['mesob', 'jebena', 'basket', 'pottery', 'mitad', 'woven-art'],
+  clothing: ['dress', 'habesha-kemis', 'netela', 'shirt', 'trousers', 'jacket', 'scarf'],
+  eyewear: ['sunglasses', 'glasses', 'hat', 'earrings'],
+  other: [],
+});
+export const CATEGORIES = Object.freeze([...new Set([...Object.values(CATEGORIES_BY_VERTICAL).flat(), ...SHARED_CATEGORIES])]);
+
+/** A shop's vertical; shops written before verticals existed are furniture shops. */
+export const shopVertical = (shop) => shop?.vertical ?? DEFAULT_VERTICAL;
 export const PLACEMENTS = Object.freeze(['floor', 'wall']);
-export const METHODS = Object.freeze(['ai', 'scan', 'blender', 'generator', 'sample']);
+/** How a model was made. "generator" = furniture from measurements; panel/rug/box/cylinder = the photo shapes. */
+export const METHODS = Object.freeze(['ai', 'scan', 'blender', 'generator', 'panel', 'rug', 'box', 'cylinder', 'sample']);
 
 /** A new product code that is not in `taken`. */
 export function newCode(taken = new Set()) {
@@ -126,6 +144,13 @@ export function validateData(site, shops, dirs = DIRS) {
       if (hasName(shop.name) && !isText(shop.name[lang])) warnings.push(`${where}: shop name has no "${lang}" version.`);
     }
     if (shop.defaultLang && !LANGS.includes(shop.defaultLang)) errors.push(`${where}: "defaultLang" must be "am" or "en".`);
+    if (shop.vertical !== undefined && !VERTICALS.includes(shop.vertical)) {
+      errors.push(`${where}: "vertical" must be one of ${VERTICALS.join(', ')} (got "${shop.vertical}"). Leave it out for a furniture shop.`);
+    }
+    const vertical = VERTICALS.includes(shopVertical(shop)) ? shopVertical(shop) : null;
+    if (shop.demo !== undefined && typeof shop.demo !== 'boolean') {
+      errors.push(`${where}: "demo" must be true or false (got ${JSON.stringify(shop.demo)}). Leave it out for a real shop.`);
+    }
     if (shop.telegram && !/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(shop.telegram)) {
       errors.push(`${where}: "telegram" must be a Telegram username without the @ (the account customers should message).`);
     }
@@ -173,11 +198,23 @@ export function validateData(site, shops, dirs = DIRS) {
       }
       if (product.category !== undefined && !CATEGORIES.includes(product.category)) {
         warnings.push(`${here}: unknown category "${product.category}". Known: ${CATEGORIES.join(', ')}.`);
+      } else if (
+        product.category !== undefined && vertical && vertical !== 'other' &&
+        !SHARED_CATEGORIES.includes(product.category) && !CATEGORIES_BY_VERTICAL[vertical].includes(product.category)
+      ) {
+        warnings.push(`${here}: category "${product.category}" is not one a ${vertical} shop sells. For this shop: ${[...CATEGORIES_BY_VERTICAL[vertical], ...SHARED_CATEGORIES].join(', ')}.`);
       }
       if (product.made?.method !== undefined && !METHODS.includes(product.made.method)) {
         warnings.push(`${here}: unknown "made.method" "${product.made.method}". Known: ${METHODS.join(', ')}.`);
       }
     }
+  }
+  if (site.demoShops !== undefined && !Array.isArray(site.demoShops)) {
+    errors.push('data/site.json: "demoShops" must be a list of shop ids, for example ["demo-furniture"].');
+  }
+  const demoIds = Array.isArray(site.demoShops) ? site.demoShops : site.demoShop ? [site.demoShop] : [];
+  for (const id of demoIds) {
+    if (!seenIds.has(id)) warnings.push(`data/site.json: demo shop "${id}" has no file in data/shops/, so the home page leaves it out.`);
   }
   return { errors, warnings };
 }

@@ -1,0 +1,67 @@
+{
+  "id": "demo-appliances",
+  "name": {
+    "en": "Demo Home Appliances",
+    "am": "ዴሞ የቤት መገልገያ ዕቃዎች"
+  },
+  "vertical": "appliances",
+  "demo": true,
+  "area": {
+    "en": "Merkato, Addis Ababa",
+    "am": "መርካቶ፣ አዲስ አበባ"
+  },
+  "defaultLang": "am",
+  "active": true,
+  "products": [
+    {
+      "code": "7b5bp",
+      "name": {
+        "en": "Fridge, two doors, 300 litres",
+        "am": "ፍሪጅ፣ ባለ ሁለት በር፣ 300 ሊትር"
+      },
+      "category": "fridge",
+      "priceEtb": 52000,
+      "dimensionsCm": {
+        "width": 60,
+        "depth": 68,
+        "height": 180
+      },
+      "model": "demo-fridge.glb",
+      "description": {
+        "en": "Freezer on top, fridge below. Depth includes the handle.",
+        "am": "ማቀዝቀዣው ከላይ፣ ፍሪጁ ከታች። ጥልቀቱ እጀታውን ይጨምራል።"
+      },
+      "active": true,
+      "made": {
+        "method": "box",
+        "minutes": 15,
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "duqtb",
+      "name": {
+        "en": "Washing machine, front-loading, 7 kg",
+        "am": "የልብስ ማጠቢያ ማሽን፣ ከፊት የሚከፈት፣ 7 ኪ.ግ"
+      },
+      "category": "washing-machine",
+      "priceEtb": 38000,
+      "dimensionsCm": {
+        "width": 60,
+        "depth": 58,
+        "height": 85
+      },
+      "model": "demo-washing-machine.glb",
+      "description": {
+        "en": "Front-loading, 7 kg. Leave a few centimetres behind it for the hoses.",
+        "am": "ከፊት የሚከፈት፣ 7 ኪ.ግ። ከኋላው ለቱቦዎቹ ጥቂት ሴንቲ ሜትር ቦታ ይተዉ።"
+      },
+      "active": true,
+      "made": {
+        "method": "box",
+        "minutes": 15,
+        "date": "2026-11-17"
+      }
+    }
+  ]
+}
