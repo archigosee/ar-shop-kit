@@ -1,0 +1,194 @@
+{
+  "id": "demo-decor",
+  "name": {
+    "en": "Demo Home Decor",
+    "am": "ዴሞ የቤት ማስጌጫ"
+  },
+  "vertical": "decor",
+  "demo": true,
+  "area": {
+    "en": "Bole, Addis Ababa",
+    "am": "ቦሌ፣ አዲስ አበባ"
+  },
+  "defaultLang": "am",
+  "active": true,
+  "products": [
+    {
+      "code": "83pfv",
+      "name": {
+        "en": "Table lamp, glass globe base",
+        "am": "የጠረጴዛ መብራት፣ የመስታወት ኳስ መሠረት"
+      },
+      "category": "lamp",
+      "priceEtb": 6500,
+      "dimensionsCm": {
+        "width": 29.7,
+        "depth": 30.2,
+        "height": 47.6
+      },
+      "model": "demo-table-lamp.glb",
+      "description": {
+        "en": "A table lamp with a dark fabric shade on a clear glass globe.",
+        "am": "ግልጽ የመስታወት ኳስ ላይ ጥቁር የጨርቅ ጥላ ያለው የጠረጴዛ መብራት።"
+      },
+      "credit": "Iridescence Lamp by Wayfair LLC (Eric Chadwick), CC BY 4.0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "rbezc",
+      "name": {
+        "en": "Wall lamp, copper finish",
+        "am": "የግድግዳ መብራት፣ የመዳብ ቀለም"
+      },
+      "category": "lamp",
+      "priceEtb": 4200,
+      "dimensionsCm": {
+        "width": 19.1,
+        "depth": 22.7,
+        "height": 25.5
+      },
+      "model": "demo-barn-lamp.glb",
+      "description": {
+        "en": "A wall lamp with a copper-coloured shade.",
+        "am": "የመዳብ ቀለም ያለው ጥላ ያለው የግድግዳ መብራት።"
+      },
+      "credit": "Anisotropy Barn Lamp by Wayfair LLC (Eric Chadwick), CC BY 4.0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-17"
+      },
+      "placement": "wall"
+    },
+    {
+      "code": "5zgxg",
+      "name": {
+        "en": "Two small glass vases with flowers",
+        "am": "ሁለት ትናንሽ የመስታወት የአበባ ማስቀመጫዎች ከአበቦች ጋር"
+      },
+      "category": "vase",
+      "priceEtb": 2800,
+      "dimensionsCm": {
+        "width": 21.7,
+        "depth": 14.2,
+        "height": 20.3
+      },
+      "model": "demo-glass-vase.glb",
+      "description": {
+        "en": "A pair of small vases, one clear and one frosted, for a table or shelf.",
+        "am": "ለጠረጴዛ ወይም ለመደርደሪያ የሚሆኑ ሁለት ትናንሽ ማስቀመጫዎች፣ አንዱ ግልጽ አንዱ ደብዛዛ መስታወት።"
+      },
+      "credit": "Glass Vase Flowers: vase by Eric Chadwick, flowers by Rico Cilliers, both CC0.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "hf63h",
+      "name": {
+        "en": "Potted plant, large",
+        "am": "በማሰሮ የተተከለ ትልቅ ተክል"
+      },
+      "category": "plant",
+      "priceEtb": 3500,
+      "dimensionsCm": {
+        "width": 70.1,
+        "depth": 65.7,
+        "height": 84.1
+      },
+      "model": "demo-potted-plant.glb",
+      "description": {
+        "en": "A leafy plant in a clay pot, for a corner of the room.",
+        "am": "ለክፍሉ ጥግ የሚሆን በሸክላ ማሰሮ የተተከለ ቅጠላማ ተክል።"
+      },
+      "credit": "Diffuse Transmission Plant: original by Rico Cilliers (CC0); materials by Darmstadt Graphics Group GmbH (Eric Chadwick), CC BY 4.0. Textures resized.",
+      "active": true,
+      "made": {
+        "method": "sample",
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "m2hnv",
+      "name": {
+        "en": "Framed picture, highland sunset",
+        "am": "በፍሬም የተቀመጠ ሥዕል፣ የደጋ ጀምበር"
+      },
+      "category": "wall-art",
+      "priceEtb": 3200,
+      "dimensionsCm": {
+        "depth": 3,
+        "width": 70,
+        "height": 50
+      },
+      "model": "demo-wall-picture.glb",
+      "placement": "wall",
+      "description": {
+        "en": "A printed landscape in a walnut-coloured frame.",
+        "am": "የዋልነት ቀለም ባለው ፍሬም ውስጥ የታተመ የመልክዓ ምድር ሥዕል።"
+      },
+      "active": true,
+      "made": {
+        "method": "panel",
+        "minutes": 12,
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "7yskv",
+      "name": {
+        "en": "Woven rug, diamond pattern",
+        "am": "የተሸመነ ምንጣፍ፣ ባለ አልማዝ ቅርጽ"
+      },
+      "category": "rug",
+      "priceEtb": 5400,
+      "dimensionsCm": {
+        "height": 1,
+        "width": 200,
+        "depth": 140
+      },
+      "model": "demo-rug.glb",
+      "description": {
+        "en": "A flat-woven rug in red, cream and black.",
+        "am": "ቀይ፣ ክሬምና ጥቁር ቀለም ያለው የተሸመነ ምንጣፍ።"
+      },
+      "active": true,
+      "made": {
+        "method": "rug",
+        "minutes": 12,
+        "date": "2026-11-17"
+      }
+    },
+    {
+      "code": "9agmh",
+      "name": {
+        "en": "Mesob with lid, woven",
+        "am": "ክዳን ያለው የተሸመነ መሶብ"
+      },
+      "category": "decor",
+      "priceEtb": 4800,
+      "dimensionsCm": {
+        "width": 50,
+        "depth": 50,
+        "height": 75
+      },
+      "model": "demo-mesob.glb",
+      "description": {
+        "en": "A hand-woven mesob basket table with its conical lid.",
+        "am": "ሾጣጣ ክዳኑ ያለው በእጅ የተሸመነ መሶብ።"
+      },
+      "active": true,
+      "made": {
+        "method": "cylinder",
+        "minutes": 20,
+        "date": "2026-11-17"
+      }
+    }
+  ]
+}

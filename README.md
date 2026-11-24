@@ -1,7 +1,8 @@
 # AR shop kit
 
-Let furniture customers in Addis Ababa see a product **in their own room, at its real size**, from a link
-in Telegram or a QR code on a price tag. No app to install.
+Let shop customers in Addis Ababa see a product **in their own room, at its real size**, from a link
+in Telegram or a QR code on a price tag. No app to install. Furniture came first; the same service fits
+appliances, home decor and handicrafts, and each shop says which kind it is (`--vertical`).
 
 You sell this to shops as a service: they send photos and measurements, you send back a link, a QR price tag
 and a catalogue page, and every month a report of how many people looked. The research and plan behind it:
@@ -19,7 +20,7 @@ node tools/cli.mjs build
 node tools/cli.mjs dev
 ```
 
-Open http://localhost:8787. The demo shop has ten products. On Windows, `.\ar dev` does the same as
+Open http://localhost:8787. There are two demo shops: furniture (ten products) and home decor. On Windows, `.\ar dev` does the same as
 `node tools/cli.mjs dev`.
 
 To try AR on a phone, the page must be on **https**. See [docs/deploy.md](docs/deploy.md): a free tunnel
@@ -28,7 +29,7 @@ for testing, and free Cloudflare hosting for real use.
 ## Add a shop and a product
 
 ```
-node tools/cli.mjs shop --id bole-furniture --name "Bole Furniture" --name-am "ቦሌ ፈርኒቸር" --telegram bole_furniture
+node tools/cli.mjs shop --id bole-furniture --vertical furniture --name "Bole Furniture" --name-am "ቦሌ ፈርኒቸር" --telegram bole_furniture
 node tools/cli.mjs add --shop bole-furniture --model draft.glb --name "Sofa, 3 seats" --name-am "ሶፋ፣ 3 መቀመጫ" ^
     --width 220 --depth 95 --height 85 --price 85000 --category sofa --method ai --minutes 75
 node tools/cli.mjs build --url https://your-site.pages.dev
@@ -45,7 +46,7 @@ Where drafts come from: [docs/models.md](docs/models.md).
 
 | Address | What it is |
 | --- | --- |
-| `/p/<code>/` | Product page: picture, 3D view, "View in your room", measurements, contact buttons |
+| `/p/<code>/` | Product page: picture, 3D view, "View in your room", measurements, "Will it fit?" (the customer types their space; nothing is sent), contact buttons |
 | `/s/<shop>/` | The shop's catalogue, in Amharic and English |
 | `/s/<shop>/tags/` | Printable A4 price tags with QR codes |
 | `node tools/cli.mjs report --shop <shop>` | The monthly report (an HTML file to send, plus a CSV) |

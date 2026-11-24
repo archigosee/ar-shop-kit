@@ -4,6 +4,8 @@
     "en": "Demo Furniture",
     "am": "ዴሞ ፈርኒቸር"
   },
+  "vertical": "furniture",
+  "demo": true,
   "area": {
     "en": "Bole, Addis Ababa",
     "am": "ቦሌ፣ አዲስ አበባ"

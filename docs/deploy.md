@@ -24,8 +24,10 @@ D1 database. You need a free Cloudflare account.
 
 Tested on this computer on 2026-11-17 with `npx wrangler@4 pages dev` (wrangler 4.164.0): pages, models
 (`model/gltf-binary`), headers, events, census, the token-protected report, and `report`/`census --api` all
-worked against a local D1 database. The steps that need an account (login, `d1 create`, deploy) have not been
-run yet.
+worked against a local D1 database. The same day the steps below were run for real and the live site at
+`https://bete-3d.pages.dev` was checked: `/api/health`, the 3D product page, `census --api` with the token,
+and AR on a Samsung S22 Ultra (Android 16, Chrome) all worked. The first `pages deploy` asks to install wrangler
+and lists `--commit-dirty=true` to skip the warning about uncommitted files.
 
 One time:
 

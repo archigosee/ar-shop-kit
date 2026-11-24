@@ -29,7 +29,8 @@ before(async () => {
   if (skip) return;
   tmp = await mkdtemp(path.join(os.tmpdir(), 'ar-kit-e2e-'));
   const built = await buildSite({ dirs: { ...DIRS, dist: path.join(tmp, 'dist') } });
-  shop = built.shops.find((candidate) => candidate.active !== false && candidate.products.length);
+  const usable = (candidate) => candidate.active !== false && candidate.products.length;
+  shop = built.shops.find((candidate) => candidate.id === 'demo-furniture' && usable(candidate)) ?? built.shops.find(usable);
   product = shop.products.find((candidate) => candidate.active !== false);
   db = openSqlite(path.join(tmp, 'data.sqlite'));
   server = await startServer({ root: path.join(tmp, 'dist'), db, adminToken: 'e2e', port: 0 });
@@ -111,6 +112,38 @@ test('language switch flips the page and is remembered; measurements can be draw
   assert.deepEqual(labels.sort(), [product.dimensionsCm.width, product.dimensionsCm.depth, product.dimensionsCm.height].map(String).sort());
   const drawn = await page.$$eval('#viewer .dim-lines line', (els) => els.filter((el) => el.getAttribute('x1') !== null).length);
   assert.equal(drawn, 3);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('"Will it fit?" answers on the phone and sends nothing', { skip, timeout: 120000 }, async () => {
+  const page = await phonePage();
+  await page.goto(`${base}/p/${product.code}/`, { waitUntil: 'load' });
+  const session = await sessionOf(page);
+  const d = product.dimensionsCm;
+  await page.click('#fit summary');
+  await page.waitForSelector('#fit-form:not([hidden])');
+  const verdict = () => page.$$eval('#fit-result [data-verdict]:not([hidden])', (els) => els.map((el) => el.dataset.verdict));
+
+  await page.click('#fit-form button[type=submit]');
+  assert.deepEqual(await verdict(), ['empty']);
+
+  await page.type('#fit-width', String(d.width - 10));
+  await page.click('#fit-form button[type=submit]');
+  assert.deepEqual(await verdict(), ['no']);
+  const shown = await page.$$eval('[data-axis="width"] [data-n]', (els) => els.filter((b) => b.offsetParent).map((b) => b.textContent));
+  assert.deepEqual(shown, ['10'], 'one visible number, in the chosen language, for the "too big" sentence');
+
+  await page.$eval('#fit-width', (el) => { el.value = ''; });
+  await page.type('#fit-width', String(d.width + 30));
+  await page.click('#fit-form button[type=submit]');
+  assert.deepEqual(await verdict(), ['fits']);
+  assert.equal(await page.$eval('[data-axis="depth"]', (el) => el.hidden), true, 'an empty field gives no row');
+
+  await wait(1500);
+  // The page itself may record opening and loading the 3D model; the fit check adds nothing of its own.
+  const types = new Set(await eventTypes(session));
+  for (const type of types) assert.ok(['open', 'load', 'cap', 'load_fail'].includes(type), `unexpected event "${type}"`);
   assert.deepEqual(page.errors, []);
   await page.close();
 });

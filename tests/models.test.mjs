@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { FURNITURE, makeFurniture } from '../tools/lib/furniture.mjs';
 import { compareDimensions, findProblems, inspectDoc, prepareGlb, preciseBounds, readGlbBytes, writeGlbBytes } from '../tools/lib/glb.mjs';
 import { RULES, allowedDeviationCm } from '../tools/lib/rules.mjs';
+import { makeShape, parseProfile, preparePhoto, SHAPE_NAMES } from '../tools/lib/shapes.mjs';
 import { denseSphere, distort, tableGlb, texturedCube } from './helpers.mjs';
 
 const SIZES = {
@@ -171,4 +172,80 @@ test('a baked-shadow map on a second UV set is dropped unless asked to keep it',
   const kept = await prepareGlb({ bytes, keepSecondUv: true });
   assert.equal(kept.report.uvSets, 2);
   assert.ok(kept.problems.some((problem) => problem.code === 'uv-sets'));
+});
+
+/* ------------------------------------------------------------ photo shapes */
+
+const photo = (width, height, colour = '#2f6f8f') => sharp({ create: { width, height, channels: 3, background: colour } }).jpeg().toBuffer();
+
+const SHAPE_CASES = [
+  ['panel', { width: 70, depth: 3, height: 50 }, { frame: 4 }, [620, 420]],
+  ['panel', { width: 120, depth: 2, height: 70 }, {}, [1200, 700]],
+  ['panel', { width: 60, height: 160 }, { mirror: true }, null],
+  ['rug', { width: 200, depth: 140, height: 1 }, {}, [1000, 700]],
+  ['rug', { width: 160, depth: 160 }, { shape: 'round' }, [800, 800]],
+  ['rug', { width: 240, depth: 160, height: 2 }, { shape: 'oval' }, [1200, 800]],
+  ['box', { width: 60, depth: 68, height: 180 }, { corner: 2, handle: true }, [560, 1800]],
+  ['box', { width: 60, depth: 58, height: 85 }, {}, [600, 850]],
+  ['cylinder', { width: 50, depth: 50, height: 75 }, { profile: 'mesob' }, [1050, 1000]],
+  ['cylinder', { width: 40, depth: 30, height: 25 }, { profile: 'basket', repeat: 1 }, [1100, 500]],
+  ['cylinder', { width: 30, depth: 30, height: 40 }, { profile: '0.6,0 1,0.5 0.7,1' }, [700, 600]],
+];
+
+test('every photo shape comes out at exactly the requested size, AR-safe, small, with one JPEG texture', async () => {
+  const covered = new Set();
+  for (const [type, dims, options, size] of SHAPE_CASES) {
+    covered.add(type);
+    const label = `${type} ${JSON.stringify(dims)} ${JSON.stringify(options)}`;
+    const made = await makeShape(type, dims, options, { photo: size ? await photo(...size) : undefined });
+    const expected = made.dimensionsCm;
+    const bytes = await writeGlbBytes(made.doc);
+    const report = inspectDoc(await readGlbBytes(bytes), bytes.byteLength);
+    assert.equal(report.widthCm, expected.width, label);
+    assert.equal(report.depthCm, expected.depth, label);
+    assert.equal(report.heightCm, expected.height, label);
+    assert.equal(report.grounded, true, label);
+    assert.deepEqual(findProblems(report, { dimensionsCm: expected }).filter((p) => p.level === 'error'), [], label);
+    assert.ok(bytes.byteLength < RULES.maxBytes, `${label} is ${bytes.byteLength} bytes`);
+    assert.deepEqual(report.extensionsUsed, [], `${label} uses no extensions`);
+    assert.ok(report.uvSets <= 1, `${label} has one UV set`);
+    for (const texture of report.textures) {
+      assert.equal(texture.mimeType, 'image/jpeg', label);
+      assert.ok(texture.width <= RULES.defaultTextureSize && texture.height <= RULES.defaultTextureSize, label);
+      for (const side of [texture.width, texture.height]) assert.equal(Math.log2(side) % 1, 0, `${label}: ${side} px is a power of two`);
+    }
+    assert.equal(report.textures.length, size ? 1 : 0, label);
+  }
+  assert.deepEqual([...covered].sort(), [...SHAPE_NAMES].sort(), 'a shape has no size test');
+});
+
+test('a panel hangs with its back at -Z, the side model-viewer puts against the wall', async () => {
+  const made = await makeShape('panel', { width: 70, depth: 3, height: 50 }, {}, { photo: await photo(700, 500) });
+  assert.equal(made.placement, 'wall');
+  const front = made.doc.getRoot().listNodes().find((node) => node.getName() === 'photo');
+  const positions = front.getMesh().listPrimitives()[0].getAttribute('POSITION').getArray();
+  for (let i = 2; i < positions.length; i += 3) assert.ok(Math.abs(positions[i] - 0.015) < 1e-6, 'the photo is on the front face, z = +depth/2');
+});
+
+test('photos are cropped to the real shape, and a mismatch over 5 % is reported', async () => {
+  const fits = await preparePhoto(await photo(1400, 700), 2);
+  assert.equal(fits.warning, null);
+  assert.deepEqual([fits.width, fits.height], [1024, 512], 'power-of-two sides, longest side 1024');
+  const off = await preparePhoto(await photo(1000, 1000), 1.4, { label: 'front photo' });
+  assert.match(off.warning, /front photo is 1\.00:1 but the measurements make the face 1\.40:1 \(29 % apart\)/);
+  const small = await preparePhoto(await photo(1000, 1000), 1.04);
+  assert.equal(small.warning, null, '4 % is within tolerance');
+  const tall = await preparePhoto(await photo(560, 1800), 0.31);
+  assert.deepEqual([tall.width, tall.height], [256, 1024]);
+});
+
+test('photo shapes refuse nonsense instead of drawing it', async () => {
+  const jpeg = await photo(400, 400);
+  await assert.rejects(makeShape('panel', { width: 70, depth: 2, height: 50 }), /needs a photo/);
+  await assert.rejects(makeShape('rug', { width: 200, depth: 140 }, { shape: 'round' }, { photo: jpeg }), /same width and depth/);
+  await assert.rejects(makeShape('rug', { width: 2000, depth: 140 }, {}, { photo: jpeg }), /outside 20-600 cm/);
+  await assert.rejects(makeShape('panel', { width: 20, height: 20 }, { frame: 10 }, { photo: jpeg }), /does not fit/);
+  await assert.rejects(makeShape('box', { width: 60, depth: 60, height: 85 }, { doors: 2 }, { photo: jpeg }), /no option "doors"/);
+  await assert.rejects(makeShape('cylinder', { width: 30, depth: 30, height: 30 }, { profile: 'teapot' }, { photo: jpeg }), /Profile "teapot"/);
+  assert.deepEqual(parseProfile('0,0 2,1 1,3').points, [[0, 0], [1, 1 / 3], [0.5, 1]], 'custom profiles are scaled to the widest point');
 });

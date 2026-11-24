@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs, text, UsageError } from '../lib/args.mjs';
-import { ID_PATTERN, LANGS, saveShop } from '../lib/data.mjs';
+import { DEFAULT_VERTICAL, ID_PATTERN, LANGS, saveShop, VERTICALS } from '../lib/data.mjs';
 import { DIRS } from '../lib/paths.mjs';
 
 export const usage = `Create a new shop file, data/shops/<id>.json.
@@ -10,6 +10,7 @@ export const usage = `Create a new shop file, data/shops/<id>.json.
   node tools/cli.mjs shop --id bole-furniture --name "Bole Furniture" --name-am "ቦሌ ፈርኒቸር" [options]
 
   --id <id>            short name used in links: lowercase letters, digits and dashes
+  --vertical <kind>    what the shop sells: ${VERTICALS.join(', ')} (default ${DEFAULT_VERTICAL})
   --area / --area-am   where the shop is, for example "Bole, Addis Ababa"
   --telegram <user>    the Telegram account customers should message (without @)
   --phone <number>     in international form, for example +251911234567
@@ -24,6 +25,8 @@ export async function run(argv) {
   const en = text(options, 'name');
   const am = text(options, 'nameAm');
   if (!en && !am) throw new UsageError('Give the shop a name with --name (English) and/or --name-am (Amharic).');
+  const vertical = text(options, 'vertical') ?? DEFAULT_VERTICAL;
+  if (!VERTICALS.includes(vertical)) throw new UsageError(`--vertical must be one of: ${VERTICALS.join(', ')}.`);
   const lang = text(options, 'lang') ?? 'am';
   if (!LANGS.includes(lang)) throw new UsageError('--lang must be am or en.');
   const telegram = text(options, 'telegram')?.replace(/^@/, '');
@@ -38,6 +41,7 @@ export async function run(argv) {
   await saveShop({
     id,
     name: { ...(en ? { en } : {}), ...(am ? { am } : {}) },
+    vertical,
     ...(Object.keys(area).length ? { area } : {}),
     ...(telegram ? { telegram } : {}),
     ...(phone ? { phone } : {}),

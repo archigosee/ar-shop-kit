@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { STRINGS } from '../site/i18n.mjs';
+import { catalogueIntroKey, STRINGS } from '../site/i18n.mjs';
 import { BuildError, buildSite } from '../tools/lib/build.mjs';
-import { CODE_PATTERN, newCode, validateData } from '../tools/lib/data.mjs';
+import { CATEGORIES, CODE_PATTERN, newCode, shopVertical, validateData, VERTICALS } from '../tools/lib/data.mjs';
 import { product, shop, tableGlb, tempProject, texturedCube } from './helpers.mjs';
 import { writeGlbBytes } from '../tools/lib/glb.mjs';
 
@@ -49,6 +49,97 @@ test('data mistakes are caught with a message that says where and what', async (
     assert.match(validateData({ brand: { en: 'X' }, baseUrl: 'example' }, [], project.dirs).errors.join('\n'), /"baseUrl" must be a full address/);
     const warnings = validateData(site, [shop({ products: [product({ name: { en: 'Only English' } })] })], project.dirs).warnings.join('\n');
     assert.match(warnings, /no "am" version/);
+  } finally {
+    await project.cleanup();
+  }
+});
+
+test('a shop says what kind of shop it is; old shop files count as furniture shops', async () => {
+  const project = await tempProject();
+  try {
+    await project.writeModel('table.glb', await tableGlb());
+    const site = { brand: { en: 'X' }, baseUrl: 'https://example.test' };
+    const result = (shops) => validateData(site, shops, project.dirs);
+
+    assert.deepEqual(result([shop()]), { errors: [], warnings: [] }, 'no vertical = furniture, and still valid');
+    assert.equal(shopVertical(shop()), 'furniture');
+    for (const vertical of VERTICALS) assert.deepEqual(result([shop({ vertical, products: [product({ category: 'other' })] })]).errors, []);
+
+    assert.deepEqual(result([shop({ demo: true })]).errors, []);
+    assert.match(result([shop({ demo: 'yes' })]).errors.join('\n'), /"demo" must be true or false \(got "yes"\)/);
+
+    const wrong = result([shop({ vertical: 'cars' })]).errors.join('\n');
+    assert.match(wrong, /data\/shops\/test-shop\.json: "vertical" must be one of furniture, appliances, decor/);
+    assert.match(wrong, /got "cars"/);
+  } finally {
+    await project.cleanup();
+  }
+});
+
+test('categories: unknown ones and ones from another kind of shop are warnings, never errors', async () => {
+  const project = await tempProject();
+  try {
+    await project.writeModel('table.glb', await tableGlb());
+    const site = { brand: { en: 'X' }, baseUrl: 'https://example.test' };
+    const result = (vertical, category) => validateData(site, [shop({ vertical, products: [product({ category })] })], project.dirs);
+
+    const unknown = result('decor', 'spaceship');
+    assert.deepEqual(unknown.errors, []);
+    assert.match(unknown.warnings.join('\n'), /unknown category "spaceship"/);
+
+    const sofaInDecor = result('decor', 'sofa');
+    assert.deepEqual(sofaInDecor.errors, []);
+    assert.match(sofaInDecor.warnings.join('\n'), /category "sofa" is not one a decor shop sells/);
+
+    for (const [vertical, category] of [['decor', 'lamp'], ['crafts', 'mesob'], ['appliances', 'fridge'], ['clothing', 'other'], ['furniture', 'decor'], ['other', 'sofa']]) {
+      assert.deepEqual(result(vertical, category).warnings, [], `${category} fits a ${vertical} shop`);
+    }
+    assert.ok(CATEGORIES.includes('jebena') && CATEGORIES.includes('washing-machine'), 'the new verticals have their categories');
+    assert.equal(new Set(CATEGORIES).size, CATEGORIES.length, 'no category listed twice');
+  } finally {
+    await project.cleanup();
+  }
+});
+
+test('every kind of shop and every category has a name, and a catalogue intro, in both languages', () => {
+  for (const vertical of VERTICALS) {
+    assert.ok(STRINGS[`v_${vertical}`], `v_${vertical} is missing from site/i18n.mjs`);
+    assert.ok(STRINGS[catalogueIntroKey(vertical)], `no catalogue intro for ${vertical}`);
+  }
+  for (const category of CATEGORIES) assert.ok(STRINGS[`cat_${category}`], `cat_${category} is missing from site/i18n.mjs`);
+  assert.equal(catalogueIntroKey('furniture'), 'catalogueIntro');
+  assert.doesNotMatch(STRINGS[catalogueIntroKey('clothing')].en, /room/, 'clothing pages must not promise a room view');
+});
+
+test('the home page links every demo shop by its kind, and a decor catalogue never talks about sofas', async () => {
+  const project = await tempProject({ site: { demoShops: ['decor-shop', 'test-shop', 'no-such-shop'] } });
+  try {
+    await project.writeModel('table.glb', await tableGlb());
+    await project.writeShop(shop());
+    await project.writeShop(shop({ id: 'decor-shop', vertical: 'decor', demo: true, name: { en: 'Decor', am: 'ማስጌጫ' }, products: [product({ code: 'ddddd', category: 'lamp' })] }));
+    const result = await buildSite({ dirs: project.dirs });
+    assert.ok(result.warnings.some((warning) => /demo shop "no-such-shop"/.test(warning)), 'a missing demo shop is reported');
+
+    const home = await read(project, 'index.html');
+    const demoLinks = [...home.matchAll(/<a class="btn" href="\/s\/([a-z-]+)\/">/g)].map((match) => match[1]);
+    assert.deepEqual(demoLinks, ['decor-shop', 'test-shop'], 'one button per existing demo shop, in site.json order');
+    assert.match(home, /Home decor/);
+    assert.match(home, /የቤት ዕቃ/);
+    assert.match(home, /\/p\/ddddd\//, 'the featured product comes from the first demo shop');
+    assert.doesNotMatch(home, /your furniture/i);
+
+    const decor = await read(project, 's', 'decor-shop', 'index.html');
+    assert.doesNotMatch(decor, /sofa|ሶፋ/i);
+
+    // "demo": true puts one banner on the shop's catalogue and product pages, and nowhere else.
+    const banner = /class="demo-banner"/g;
+    assert.equal(decor.match(banner)?.length, 1, 'demo catalogue has the banner once');
+    assert.match(decor, /Demo shop: prices are invented\./);
+    assert.match(decor, /የናሙና ሱቅ፦ ዋጋዎቹ እውነተኛ አይደሉም።/);
+    assert.equal((await read(project, 'p', 'ddddd', 'index.html')).match(banner)?.length, 1, 'demo product page has the banner once');
+    assert.doesNotMatch(await read(project, 's', 'test-shop', 'index.html'), banner, 'a real shop has no banner');
+    assert.doesNotMatch(await read(project, 'p', 'abcde', 'index.html'), banner);
+    assert.doesNotMatch(home, banner, 'the home page is not a shop page');
   } finally {
     await project.cleanup();
   }

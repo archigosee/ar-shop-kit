@@ -1,6 +1,7 @@
 import { html } from '../../tools/lib/html.mjs';
-import { STRINGS, t, tx } from '../i18n.mjs';
-import { footer, layout, priceText, sizeText, topBar } from './layout.mjs';
+import { shopVertical } from '../../tools/lib/data.mjs';
+import { catalogueIntroKey, STRINGS, t, tx } from '../i18n.mjs';
+import { demoBanner, footer, layout, priceText, sizeText, topBar } from './layout.mjs';
 
 const name = (value, lang) => (typeof value === 'string' ? value : value?.[lang] || value?.en || value?.am || '');
 
@@ -25,6 +26,7 @@ export function shopPage({ ctx, shop, items }) {
   const path = `/s/${shop.id}/`;
   const title = [name(shop.name, 'am'), name(shop.name, 'en')].filter((v, i, all) => v && all.indexOf(v) === i).join(' · ');
   const first = active.find(({ files }) => files.ogUrl);
+  const intro = catalogueIntroKey(shopVertical(shop));
 
   if (shop.active === false) {
     return layout({
@@ -34,11 +36,12 @@ export function shopPage({ ctx, shop, items }) {
   }
 
   const content = html`${topBar({ label: tx(shop.name) })}
+${demoBanner(shop)}
 <main class="wrap">
   <header class="shop-head">
     <h1>${tx(shop.name)}</h1>
     ${shop.area ? html`<p class="shop-head__area">${tx(shop.area)}</p>` : ''}
-    <p class="shop-head__intro">${t('catalogueIntro')}</p>
+    <p class="shop-head__intro">${t(intro)}</p>
   </header>
   ${active.length === 0 ? html`<p class="message">${t('noProducts')}</p>` : html`<ul class="grid">${active.map(card)}</ul>`}
 </main>
@@ -46,7 +49,7 @@ ${footer(ctx)}`;
 
   return layout({
     ctx, title,
-    description: `${active.length} ${STRINGS.products[lang]}. ${STRINGS.catalogueIntro[lang]}`,
+    description: `${active.length} ${STRINGS.products[lang]}. ${STRINGS[intro][lang]}`,
     path, lang,
     image: first ? ctx.abs(first.files.ogUrl) : undefined,
     bodyClass: 'page-shop',

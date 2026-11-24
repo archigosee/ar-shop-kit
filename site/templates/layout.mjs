@@ -53,6 +53,11 @@ export function topBar({ href, label }) {
 </header>`;
 }
 
+/** One line under the top bar of a demo shop's pages (shop "demo": true), so nobody takes its prices as real. */
+export function demoBanner(shop) {
+  return shop.demo === true ? html`<p class="demo-banner" role="note">${t('demoBanner')}</p>` : '';
+}
+
 export function footer(ctx, extra = '') {
   return html`<footer class="foot">
   ${extra}
