@@ -300,14 +300,117 @@ img {
   stroke-dasharray: 5 4;
 }
 
+.dim-lines .footprint {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+
+.dim-lines .clearance {
+  fill: var(--accent);
+  fill-opacity: 0.14;
+  stroke: var(--accent);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.dim--clearance {
+  background: var(--accent);
+  font-size: 12px;
+}
+
 .viewer.show-sizes .dim,
-.viewer.show-sizes .dim-lines {
+.viewer.show-sizes .dim-lines,
+.viewer.in-ar .dim,
+.viewer.in-ar .dim-lines {
   display: block;
 }
 
-.viewer.in-ar .dim,
+/* In the room view the lines sit on a camera picture: white with a dark edge reads on any floor. */
 .viewer.in-ar .dim-lines {
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.9));
+}
+
+.viewer.in-ar .dim-lines line,
+.viewer.in-ar .dim-lines .footprint {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.viewer.in-ar .dim-lines .clearance {
+  fill: #fff;
+  fill-opacity: 0.18;
+  stroke: #fff;
+  stroke-opacity: 0.7;
+}
+
+.viewer.in-ar .dim {
+  font-size: 15px;
+}
+
+/* Real-size banner and hints: only inside the WebXR room view (model-viewer's DOM overlay). */
+/* All text at the top: the bottom of the screen is where the floor, the footprint and the band are. */
+.ar-overlay {
   display: none;
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 12px;
+  right: 64px; /* model-viewer's exit button is top right */
+  gap: 6px;
+  pointer-events: none;
+}
+
+.viewer.in-ar .ar-overlay {
+  display: grid;
+}
+
+.ar-overlay__banner,
+.ar-overlay__hints p {
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: rgb(20 18 15 / 0.78);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.ar-overlay__banner {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ar-overlay__hints {
+  display: grid;
+  gap: 6px;
+  transition: opacity 0.4s;
+}
+
+.viewer.ar-hints-done .ar-overlay__hints {
+  opacity: 0;
+}
+
+/* The same words on the page, for Scene Viewer and Quick Look, which cannot show our overlay. */
+.ar-before {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--note-bg);
+  color: var(--note-ink);
+  font-size: 15px;
+}
+
+.ar-before p {
+  margin: 0;
+}
+
+.ar-before p + p {
+  margin-top: 6px;
+}
+
+.ar-before__size {
+  font-weight: 600;
 }
 
 /* -------------------------------------------------------------- product */
@@ -352,6 +455,23 @@ img {
   background: var(--note-bg);
   color: var(--note-ink);
   font-size: 15px;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .btn.btn--primary {
+  background: var(--accent);
+}
+
+.notice .btn.btn--big {
+  width: 100%;
+}
+
+.notice p.notice__small {
+  margin-top: 10px;
+  font-size: 14px;
 }
 
 .notice--warn {

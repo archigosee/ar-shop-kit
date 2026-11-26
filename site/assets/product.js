@@ -10,6 +10,8 @@
  */
 import { chromeIntentUrl, currentLang, device, initLang, track, xrSupport } from './common.js';
 import { checkFit, formatCm, parseCm } from './fit.js';
+import { arNotice } from './notice.js';
+import { CLEARANCE_CM, needsClearance, overlayPoints, SHAPES } from './arview.js';
 
 initLang();
 track('open');
@@ -30,6 +32,7 @@ var xr = 'na';
 var arTapAt = 0;
 var arOpened = false;
 var arSettled = false;
+var hintTimer = 0;
 
 function show(el) {
   if (el) el.hidden = false;
@@ -44,13 +47,23 @@ function notice(name) {
   for (var i = 0; i < all.length; i++) all[i].hidden = all[i].dataset.notice !== name;
 }
 
-function inAppNotice() {
-  if (device.ios) return 'inAppIos';
-  if (device.android) {
+/** Pick the message for "no room view" (rules and tests in notice.js) and show it. */
+function arUnavailable(failed) {
+  var name = arNotice({
+    android: device.android,
+    ios: device.ios,
+    inApp: device.inApp,
+    isChrome: device.isChrome,
+    canActivateAR: !!(viewer && viewer.canActivateAR),
+    failed: failed,
+  });
+  if (name === 'inAppAndroid') {
     if (chromeLink) chromeLink.href = chromeIntentUrl();
-    return 'inAppAndroid';
+    // AR does not open in here: the Chrome button is the one way forward, so it is the only big button.
+    hide(arButton);
+    hide(arHint);
   }
-  return 'noAr';
+  if (name) notice(name);
 }
 
 /* ---------------------------------------------------------------- start */
@@ -79,6 +92,9 @@ function setup() {
   viewer.setAttribute('src', data.model + '?title=' + encodeURIComponent(data.title[currentLang()]) + '&link=' + encodeURIComponent(data.url));
   viewer.setAttribute('alt', data.title[currentLang()]);
   box.insertBefore(viewer, box.firstChild);
+  // The real-size banner and hints go inside the viewer, so WebXR shows them over the camera image.
+  var overlay = document.getElementById('ar-overlay');
+  if (overlay) viewer.appendChild(overlay);
 
   viewer.addEventListener('load', onLoad);
   viewer.addEventListener('error', onError);
@@ -109,6 +125,8 @@ function onLoad() {
   show(rotateHint);
   if (sizeToggle) show(sizeToggle.closest('label'));
   track('load', { ms: Date.now() - loadStartedAt });
+  buildSizes(); // hidden by CSS until "Show measurements" is ticked or the room view opens
+  drawWhenReady(0);
   settleAr(0);
 }
 
@@ -132,6 +150,8 @@ function settleAr(tries) {
     arSettled = true;
     show(arButton);
     show(arHint);
+    // Scene Viewer and Quick Look cannot show our overlay: give the size and the hints here, before the tap.
+    if (arMode() !== 'webxr') show(document.getElementById('ar-before'));
     track('cap', { ar: 1, xr: xr });
     return;
   }
@@ -143,9 +163,7 @@ function settleAr(tries) {
   }
   arSettled = true;
   track('cap', { ar: 0, xr: xr });
-  // On a phone, say why there is no room view. On a laptop the QR code block already explains.
-  if (device.inApp) notice(inAppNotice());
-  else if (device.android || device.ios) notice('noAr');
+  arUnavailable(false);
 }
 
 function arMode() {
@@ -192,11 +210,19 @@ function onArStatus(event) {
   if (status === 'session-started') {
     arOpened = true;
     box.classList.add('in-ar');
+    box.classList.remove('ar-hints-done');
+    // The hints step aside after a while; the real-size banner and the lines stay (they belong in a screenshot).
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () {
+      box.classList.add('ar-hints-done');
+    }, 20000);
+    drawWhenReady(0);
     track('ar_open', { d: 'webxr' });
   } else if (status === 'object-placed') {
     track('ar_placed');
   } else if (status === 'not-presenting') {
     box.classList.remove('in-ar');
+    clearTimeout(hintTimer);
   } else if (status === 'failed') {
     track('ar_fail', { d: 'status' });
     arFailed();
@@ -208,16 +234,21 @@ function arFailed() {
     hide(arButton);
     hide(arHint);
   }
-  notice(device.inApp ? inAppNotice() : 'arFailed');
+  arUnavailable(true);
 }
 
 /* --------------------------------------------------- measurements in 3D */
 
+/*
+ * One overlay serves both views. In 3D it shows when "Show measurements" is ticked; in the room view (WebXR)
+ * it always shows. model-viewer 4.4.0 hands its default slot to WebXR as the DOM overlay and keeps hotspots
+ * moving with the model there (checked in its source: ARRenderer present() / placeInitially()), so the same
+ * hotspots and SVG work in AR. Scene Viewer and Quick Look are other apps: they show none of it (see #ar-before).
+ */
 var sizeBuilt = false;
 
 function onSizeToggle() {
   box.classList.toggle('show-sizes', sizeToggle.checked);
-  if (sizeToggle.checked && !sizeBuilt) buildSizes();
   if (sizeToggle.checked) drawWhenReady(0);
 }
 
@@ -229,15 +260,23 @@ function drawWhenReady(tries) {
   });
 }
 
-function addHotspot(name, position, label) {
+var SVG_NS = 'http://www.w3.org/2000/svg';
+var LABELS = { 'dim-w': 'width', 'dim-d': 'depth', 'dim-h': 'height' };
+
+function addHotspot(name, position) {
+  var label = name.indexOf('dim-') === 0;
   var el = document.createElement(label ? 'div' : 'span');
   el.slot = 'hotspot-' + name;
   el.className = label ? 'dim' : 'dot';
   el.dataset.position = position.join(' ');
   el.dataset.normal = '0 1 0';
-  if (label) {
+  if (name === 'dim-c') {
+    el.className = 'dim dim--clearance';
+    var text = box.querySelector('[data-clearance-label]');
+    if (text) el.appendChild(text.cloneNode(true)).hidden = false;
+  } else if (label) {
     var value = document.createElement('b');
-    value.textContent = label;
+    value.textContent = String(data.dims[LABELS[name]]);
     el.appendChild(value);
     var units = box.querySelector('[data-units]');
     if (units) el.appendChild(units.cloneNode(true)).hidden = false;
@@ -245,53 +284,83 @@ function addHotspot(name, position, label) {
   viewer.appendChild(el);
 }
 
+function svgChild(svg, tag, className) {
+  var el = document.createElementNS(SVG_NS, tag);
+  if (className) el.setAttribute('class', className);
+  svg.appendChild(el);
+  return el;
+}
+
 /**
- * Three measured edges of the model's outer box, meeting at the front-right bottom corner:
- * width along the front, depth along the side, height up the corner.
+ * Three measured edges of the model's outer box, meeting at the front-right bottom corner
+ * (width along the front, depth along the side, height up the corner); for floor products also
+ * the footprint and, for things people sit on or open, a free-space band in front (arview.js).
  * The numbers are the seller's measurements; the build already checked the model against them.
  */
 function buildSizes() {
+  if (sizeBuilt) return;
   sizeBuilt = true;
-  var c = viewer.getBoundingBoxCenter();
-  var s = viewer.getDimensions();
-  var x = s.x / 2;
-  var y = s.y / 2;
-  var z = s.z / 2;
-  var corner = [c.x + x, c.y - y, c.z + z];
-  addHotspot('dot-corner', corner);
-  addHotspot('dot-w', [c.x - x, c.y - y, c.z + z]);
-  addHotspot('dot-d', [c.x + x, c.y - y, c.z - z]);
-  addHotspot('dot-h', [c.x + x, c.y + y, c.z + z]);
-  addHotspot('dim-w', [c.x, c.y - y, c.z + z], String(data.dims.width));
-  addHotspot('dim-d', [c.x + x, c.y - y, c.z], String(data.dims.depth));
-  addHotspot('dim-h', [c.x + x, c.y, c.z + z], String(data.dims.height));
+  var floor = data.placement !== 'wall';
+  var clearance = needsClearance(data.category, data.placement) ? CLEARANCE_CM / 100 : 0;
+  var points = overlayPoints(viewer.getBoundingBoxCenter(), viewer.getDimensions(), { footprint: floor, clearanceM: clearance });
+  for (var name in points) addHotspot(name, points[name]);
 
-  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  var svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'dim-lines');
   svg.setAttribute('aria-hidden', 'true');
-  for (var i = 0; i < 3; i++) svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'line'));
+  // Drawn first = underneath: the band, then the footprint, then the measured edges.
+  if (clearance) svgChild(svg, 'polygon', 'clearance');
+  if (floor) svgChild(svg, 'polygon', 'footprint');
+  for (var i = 0; i < SHAPES.lines.length; i++) svgChild(svg, 'line');
   viewer.appendChild(svg);
   viewer.addEventListener('camera-change', drawSizeLines);
   window.addEventListener('resize', drawSizeLines);
 }
 
-/** Returns true once all three lines could be drawn. */
+/** Where a hotspot is on screen, or null when it is not known yet or is behind the camera (in AR). */
+function screenPoint(name) {
+  var spot = viewer.queryHotspot('hotspot-' + name);
+  if (!spot || spot.canvasPosition.z > 1) return null;
+  return spot.canvasPosition;
+}
+
+function drawPolygon(el, names) {
+  if (!el) return true;
+  var coords = [];
+  for (var i = 0; i < names.length; i++) {
+    var p = screenPoint(names[i]);
+    if (!p) {
+      el.setAttribute('visibility', 'hidden');
+      return false;
+    }
+    coords.push(p.x + ',' + p.y);
+  }
+  el.setAttribute('points', coords.join(' '));
+  el.setAttribute('visibility', 'visible');
+  return true;
+}
+
+/** Returns true once everything could be drawn. Runs on every camera change, which in AR is every frame. */
 function drawSizeLines() {
   if (!sizeBuilt) return false;
+  var ok = true;
   var lines = viewer.querySelectorAll('.dim-lines line');
-  var from = viewer.queryHotspot('hotspot-dot-corner');
-  var ends = ['w', 'd', 'h'];
-  var drawn = 0;
-  for (var i = 0; i < ends.length; i++) {
-    var to = viewer.queryHotspot('hotspot-dot-' + ends[i]);
-    if (!from || !to) continue;
-    lines[i].setAttribute('x1', from.canvasPosition.x);
-    lines[i].setAttribute('y1', from.canvasPosition.y);
-    lines[i].setAttribute('x2', to.canvasPosition.x);
-    lines[i].setAttribute('y2', to.canvasPosition.y);
-    drawn++;
+  for (var i = 0; i < SHAPES.lines.length; i++) {
+    var from = screenPoint(SHAPES.lines[i][0]);
+    var to = screenPoint(SHAPES.lines[i][1]);
+    lines[i].setAttribute('visibility', from && to ? 'visible' : 'hidden');
+    if (!from || !to) {
+      ok = false;
+      continue;
+    }
+    lines[i].setAttribute('x1', from.x);
+    lines[i].setAttribute('y1', from.y);
+    lines[i].setAttribute('x2', to.x);
+    lines[i].setAttribute('y2', to.y);
   }
-  return drawn === ends.length;
+  ok = drawPolygon(viewer.querySelector('.dim-lines .clearance'), SHAPES.clearance) && ok;
+  ok = drawPolygon(viewer.querySelector('.dim-lines .footprint'), SHAPES.footprint) && ok;
+  return ok;
 }
 
 /* ------------------------------------------------------- will it fit? */

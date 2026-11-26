@@ -158,6 +158,27 @@ unasked; never commit unasked.
 
 ### Done and verified
 
+- **Room-view "does it fit" overlay (2026-11-26).** Live D1 showed the user's Samsung opens AR as **WebXR**
+  (`ar_open d=webxr`, `xr=yes`) since 2026-11-24. model-viewer 4.4.0 source checked: WebXR's dom-overlay root is the
+  shadow `div.default` (default slot + hotspots); hotspots hidden at `present()`, shown again in `placeInitially()`;
+  `camera-change` fires every AR frame and the scene never clears its dirty flag in AR, so hotspots move with the model.
+  `site/assets/arview.js` (pure, `tests/arview.test.mjs`): `needsClearance` (floor + sofa/chair/bed/wardrobe/fridge/
+  washing-machine), `arHintKeys` (wall hint only for floor items ≥ `FLAT_CM` tall), `overlayPoints`, `SHAPES`, `fillSlots`.
+  Page draws measured edges + footprint polygon + 60 cm band (SVG from hotspot screen positions) in 3D (with "Show
+  measurements") and always in WebXR. `#ar-overlay` (moved into model-viewer): real-size banner (`arRealSize`, `tf()`
+  in i18n) + hints at the top (hints fade after 20 s). `#ar-before` shows banner + hints on the page when AR will be
+  Scene Viewer / Quick Look. GLBs unchanged. Shots: `product-ar-overlay(-am)`, `-wall`, `product-sizes-sofa` (WebXR
+  faked by dispatching `ar-status`). **76 tests pass.** Built for bete-3d.pages.dev, not deployed; untested in real AR.
+
+- **Telegram "noAr" bug (2026-11-26).** A real phone in Telegram's Android browser showed "noAr" (no TelegramWebview
+  object, no "; wv)" in the UA). Now `site/assets/notice.js` (pure, `tests/notice.test.mjs`): `arNotice()` picks the
+  message; on Android anything not positively Chrome gets `inAppAndroid` (big "Open in Chrome" intent button + menu hint,
+  AR button hidden). `isChromeBrowser()` = client-hint brand "Google Chrome" and not "Android WebView"; no hints = not
+  Chrome. `inAppBrowser()` also flags brand "Android WebView". No new UA patterns guessed. Census `browser` now records
+  the client-hint brands (`[ch: ...]`, field limit 40 -> 120) as evidence. `shots` emulate client hints
+  (`PHONE`, `PHONE_IN_APP`) and add `product-in-app`, `product-in-app-am`. **71 tests pass.** Built for
+  https://bete-3d.pages.dev, not deployed; the user retests from Telegram. Build report doc not updated yet.
+
 - **"Will it fit?" (user asked 2026-11-24, options A + C; not one of the four stages).** User reports AR works on
   their phone for the Stage 1 + 2 demo products (deployed by the user). Every active product page has a closed
   `<details id="fit">` under the measurements: the customer types the space they have and gets "fits" / "only just"

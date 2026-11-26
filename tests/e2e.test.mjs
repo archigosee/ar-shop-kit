@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { openSqlite } from '../api/sqlite.mjs';
-import { PHONE } from '../tools/commands/shots.mjs';
+import { needsClearance } from '../site/assets/arview.js';
+import { PHONE, PHONE_IN_APP, phoneUserAgent } from '../tools/commands/shots.mjs';
 import { buildSite } from '../tools/lib/build.mjs';
 import { DIRS } from '../tools/lib/paths.mjs';
 import { findBrowser, launchBrowser } from '../tools/lib/posters.mjs';
@@ -46,10 +47,10 @@ after(async () => {
   await rm(tmp, { recursive: true, force: true });
 });
 
-async function phonePage() {
+async function phonePage(phone = PHONE) {
   const page = await browser.newPage();
-  await page.setViewport(PHONE.viewport);
-  await page.setUserAgent(PHONE.userAgent);
+  await page.setViewport(phone.viewport);
+  await phoneUserAgent(page, phone);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.errors = errors;
@@ -89,6 +90,58 @@ test('product page: 3D loads, AR is offered, and the phone is handed a true-size
   for (const expected of ['open', 'load', 'cap', 'ar_tap', 'ar_fail']) assert.ok(types.includes(expected), `missing "${expected}" in ${types}`);
   const [row] = await db.all("SELECT source, shop, product FROM events WHERE type = 'open' AND session = ?", [await sessionOf(page)]);
   assert.deepEqual({ ...row }, { source: 'qr', shop: shop.id, product: product.code });
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('room-view overlay: size before Scene Viewer, footprint drawn, banner shown in WebXR', { skip, timeout: 120000 }, async () => {
+  const page = await phonePage();
+  await page.goto(`${base}/p/${product.code}/?lang=en`, { waitUntil: 'load' });
+  await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
+  await page.waitForSelector('#ar-button:not([hidden])', { timeout: 10000 });
+  // No WebXR here, so the phone would use Scene Viewer: the size and hints are on the page before the tap.
+  const before = await page.$eval('#ar-before', (el) => (el.hidden ? '' : el.textContent));
+  const d = product.dimensionsCm;
+  assert.ok(before.includes(`Real size: ${d.width} × ${d.depth} × ${d.height} cm. You cannot resize it.`), before);
+
+  // Measurements, with the footprint for a floor product, drawn on the model.
+  await page.click('#size-toggle');
+  await page.waitForFunction(() => {
+    const shape = document.querySelector('.dim-lines .footprint');
+    return !shape || (shape.getAttribute('points') || '').split(' ').length === 4;
+  }, { timeout: 10000 });
+  const labels = await page.$$eval('.dim:not(.dim--clearance) b', (els) => els.map((el) => el.textContent));
+  assert.deepEqual(labels, [String(d.width), String(d.depth), String(d.height)]);
+  const band = needsClearance(product.category, product.placement);
+  assert.equal(await page.$eval('.dim-lines', (svg) => !!svg.querySelector('.clearance')), band, `free-space band for "${product.category}"`);
+  if (band) assert.match(await page.$eval('.dim--clearance', (el) => el.textContent), /60 cm free in front/);
+
+  // What model-viewer says when WebXR starts: the banner and hints show over the camera picture.
+  assert.equal(await page.$eval('.ar-overlay__banner', (el) => el.offsetParent === null), true, 'hidden outside AR');
+  await page.$eval('model-viewer', (el) => el.dispatchEvent(new CustomEvent('ar-status', { detail: { status: 'session-started' } })));
+  assert.equal(await page.$eval('.ar-overlay__banner', (el) => el.offsetParent !== null), true, 'shown in AR');
+  assert.equal(await page.$eval('model-viewer #ar-overlay', (el) => !!el), true, 'the overlay lives inside the viewer (the WebXR DOM overlay)');
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test('inside an app that hides itself (the Telegram bug), a failed AR tap offers the one-tap Chrome button', { skip, timeout: 120000 }, async () => {
+  // Same user agent as Chrome (no "; wv)", no TelegramWebview object); only the client hints say WebView.
+  const page = await phonePage(PHONE_IN_APP);
+  await page.evaluateOnNewDocument(() => {
+    HTMLAnchorElement.prototype.click = function () {};
+  });
+  await page.goto(`${base}/p/${product.code}/`, { waitUntil: 'load' });
+  await page.waitForSelector('#ar-button:not([hidden])', { timeout: 60000 });
+  await page.click('#ar-button');
+  await page.waitForSelector('[data-notice="inAppAndroid"]:not([hidden])', { timeout: 10000 });
+  assert.equal(await page.$eval('[data-notice="noAr"]', (el) => el.hidden), true);
+  assert.equal(await page.$eval('[data-notice="arFailed"]', (el) => el.hidden), true);
+  const href = await page.$eval('#open-in-chrome', (el) => el.getAttribute('href'));
+  assert.match(href, new RegExp(`^intent://[^/]+/p/${product.code}/#Intent;scheme=`));
+  assert.match(href, /package=com.android.chrome;end$/);
+  const box = await page.$eval('#open-in-chrome', (el) => el.getBoundingClientRect().height);
+  assert.ok(box >= 48, `the Chrome button is a big button (${box}px tall)`);
   assert.deepEqual(page.errors, []);
   await page.close();
 });

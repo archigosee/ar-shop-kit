@@ -1,7 +1,8 @@
 import { html, jsonForScript, raw } from '../../tools/lib/html.mjs';
 import { formatBytes } from '../../tools/lib/rules.mjs';
+import { arHintKeys, CLEARANCE_CM, needsClearance } from '../assets/arview.js';
 import { fitAxes } from '../assets/fit.js';
-import { plain, STRINGS, t, tn, tx } from '../i18n.mjs';
+import { plain, STRINGS, t, tf, tn, tx } from '../i18n.mjs';
 import { demoBanner, footer, layout, priceText, sizeText, topBar } from './layout.mjs';
 import { viewerAttributes } from './viewer.mjs';
 
@@ -102,7 +103,13 @@ ${footer(ctx)}`,
     },
     dims: d,
     placement: product.placement === 'wall' ? 'wall' : 'floor',
+    category: product.category || '',
   };
+
+  const placement = product.placement === 'wall' ? 'wall' : 'floor';
+  const clearance = needsClearance(product.category, placement);
+  const hints = arHintKeys(d, placement);
+  const realSize = tf('arRealSize', { w: d.width, d: d.depth, h: d.height });
 
   const content = html`${topBar({ href: `/s/${shop.id}/`, label: tx(shop.name) })}
 ${demoBanner(shop)}
@@ -116,15 +123,28 @@ ${demoBanner(shop)}
       <span class="when-loading">${t('loading')}</span>
     </button>
     <span data-units hidden> ${t('cm')}</span>
+    ${clearance ? html`<span data-clearance-label hidden>${tf('arClearance', { n: CLEARANCE_CM })}</span>` : ''}
+    <div id="ar-overlay" class="ar-overlay" aria-hidden="true">
+      <p class="ar-overlay__banner">${realSize}</p>
+      <div class="ar-overlay__hints">${hints.map((key) => html`<p>${t(key)}</p>`)}</div>
+    </div>
   </section>
 
   <div class="product__info">
     <div class="actions">
       <button id="ar-button" class="btn btn--primary btn--big" type="button" hidden>${AR_ICON} ${t('viewInRoom')}</button>
       <p id="ar-hint" class="hint" hidden>${t('realSize')} ${t(product.placement === 'wall' ? 'arHowWall' : 'arHow')}</p>
+      <div id="ar-before" class="ar-before" hidden>
+        <p class="ar-before__size">${realSize}</p>
+        ${hints.map((key) => html`<p>${t(key)}</p>`)}
+      </div>
       <div class="notice" data-notice="noAr" hidden>${t('noAr')}</div>
       <div class="notice" data-notice="arFailed" hidden>${t('arFailed')}</div>
-      <div class="notice" data-notice="inAppAndroid" hidden>${t('inAppAndroid')} <a id="open-in-chrome" class="btn btn--small" href="${path}">${t('openInChrome')}</a></div>
+      <div class="notice notice--chrome" data-notice="inAppAndroid" hidden>
+        <p>${t('inAppAndroid')}</p>
+        <a id="open-in-chrome" class="btn btn--primary btn--big" href="${path}">${AR_ICON} ${t('openInChrome')}</a>
+        <p class="notice__small">${t('inAppAndroidMenu')}</p>
+      </div>
       <div class="notice" data-notice="inAppIos" hidden>${t('inAppIos')}</div>
       <div class="notice notice--warn" data-notice="loadFailed" hidden>${t('loadFailed')} <button class="btn btn--small" type="button" data-reload>${t('tryAgain')}</button></div>
       <div class="notice" data-notice="no3d" hidden>${t('no3d')}</div>
