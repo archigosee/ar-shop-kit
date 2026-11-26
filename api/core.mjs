@@ -155,7 +155,7 @@ async function postCensus(request, url, { db, now }) {
       textField(body.note, 200),
       textField(body.model, 80),
       textField(body.platform, 40),
-      textField(body.browser, 40),
+      textField(body.browser, 120), // name + client-hint brands, e.g. "Chrome 157 [ch: Chromium 157, Google Chrome 157]"
       textField(body.inapp, 20),
       textField(body.screen, 24),
       Number.isFinite(body.memory) ? body.memory : null,

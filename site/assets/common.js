@@ -2,6 +2,8 @@
  * Shared by every page: language switch, facts about this phone, anonymous visit logging.
  * No cookies, no personal data: a random id that lives only as long as the browser tab.
  */
+import { isChromeBrowser } from './notice.js';
+
 var root = document.documentElement;
 var ua = navigator.userAgent || '';
 var params = new URLSearchParams(location.search);
@@ -51,7 +53,15 @@ function inAppBrowser() {
   if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook';
   if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return 'tiktok';
   if (/; wv\)/.test(ua)) return 'webview';
+  // Chromium's client hints name a WebView "Android WebView", even when the app rewrites the user agent.
+  if (hasBrand('Android WebView')) return 'webview';
   return '';
+}
+
+function hasBrand(name) {
+  var brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+  for (var i = 0; i < brands.length; i++) if (brands[i] && brands[i].brand === name) return true;
+  return false;
 }
 
 function hasWebGL() {
@@ -69,6 +79,7 @@ export var device = {
   android: /android/i.test(ua),
   ios: /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   inApp: inAppBrowser(),
+  isChrome: isChromeBrowser(navigator.userAgentData),
   webgl: hasWebGL(),
   saveData: !!(connection && connection.saveData),
   network: (connection && connection.effectiveType) || '',

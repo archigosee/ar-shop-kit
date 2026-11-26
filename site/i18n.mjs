@@ -8,6 +8,7 @@
  * Pages carry both languages; CSS shows the one the visitor picked.
  */
 import { html, raw } from '../tools/lib/html.mjs';
+import { fillSlots } from './assets/arview.js';
 
 export const STRINGS = {
   // ---- shared
@@ -28,6 +29,20 @@ export const STRINGS = {
     en: 'Point the camera at a wall and move the phone slowly.',
     am: 'ካሜራውን ወደ ግድግዳው ያዙሩና ስልክዎን በቀስታ ያንቀሳቅሱ።',
   },
+  // Room view (AR) overlay; {w} {d} {h} {n} are filled at build time with tf().
+  arRealSize: {
+    en: 'Real size: {w} × {d} × {h} cm. You cannot resize it.',
+    am: 'እውነተኛ መጠን፦ {w} × {d} × {h} ሴ.ሜ። መጠኑን መቀየር አይቻልም።',
+  },
+  arWallHint: {
+    en: 'Push the back against the wall. If the ends pass the corner or a door, it will not fit.',
+    am: 'ጀርባውን ከግድግዳው ጋር ያስጠጉ። ጫፎቹ ከማዕዘኑ ወይም ከበሩ ካለፉ አይገጥምም።',
+  },
+  arScreenshot: {
+    en: 'Take a screenshot to send to your family or the shop.',
+    am: 'ለቤተሰብዎ ወይም ለሱቁ ለመላክ ስክሪንሾት ያንሱ።',
+  },
+  arClearance: { en: '{n} cm free in front', am: 'ከፊቱ {n} ሴ.ሜ ነጻ ቦታ' },
   rotateHint: { en: 'Drag to turn. Pinch to zoom.', am: 'ለማዞር ይጎትቱ። ለማጉላት በሁለት ጣት ይለጥጡ።' },
   size: { en: 'Size', am: 'ልኬት' },
   width: { en: 'Width', am: 'ወርድ' },
@@ -91,8 +106,12 @@ export const STRINGS = {
     am: 'በዚህ ስልክ ላይ የክፍል እይታው አልተከፈተም። እዚሁ እያዞሩ ማየትና ልኬቱን ማረጋገጥ ይችላሉ።',
   },
   inAppAndroid: {
-    en: 'To see it in your room, open this page in Chrome: tap ⋮ at the top, then "Open in Chrome".',
-    am: 'በቤትዎ ውስጥ ለማየት ይህን ገጽ በChrome ይክፈቱ፦ ከላይ ያለውን ⋮ ተጭነው "Open in Chrome" ይምረጡ።',
+    en: 'To see it in your room, open this page in Chrome.',
+    am: 'በቤትዎ ውስጥ ለማየት ይህን ገጽ በChrome ይክፈቱ።',
+  },
+  inAppAndroidMenu: {
+    en: 'If the button does nothing: tap ⋮ at the top, then "Open in Chrome" or "Open in browser".',
+    am: 'ቁልፉ ካልሠራ፦ ከላይ ያለውን ⋮ ተጭነው "Open in Chrome" ወይም "Open in browser" ይምረጡ።',
   },
   inAppIos: {
     en: 'To see it in your room, open this page in Safari: tap the Safari (compass) icon, or ••• then "Open in Safari".',
@@ -299,6 +318,13 @@ export function tn(key) {
     return html`${before}<b class="num" data-n></b>${after}`;
   };
   return html`<span lang="en" data-l="en">${slot(entry.en)}</span><span lang="am" data-l="am">${slot(entry.am)}</span>`;
+}
+
+/** Like t(), with {name} slots filled at build time (numbers known when the page is built). */
+export function tf(key, values) {
+  const entry = STRINGS[key];
+  if (!entry) throw new Error(`Missing text "${key}" in site/i18n.mjs`);
+  return html`<span lang="en" data-l="en">${fillSlots(entry.en, values)}</span><span lang="am" data-l="am">${fillSlots(entry.am, values)}</span>`;
 }
 
 /** The catalogue intro for a kind of shop: room AR for most, a plainer promise where room AR does not fit. */

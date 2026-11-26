@@ -75,6 +75,12 @@ function describeFromUa() {
 /** Chrome hides the real model in the user agent ("K"); it gives it here when asked. */
 function describeFromHints() {
   var hints = navigator.userAgentData;
+  // An app can rewrite the user agent but usually not these brands: keep them as evidence ("ch:" = client hints).
+  if (hints && hints.brands) {
+    var names = [];
+    for (var b = 0; b < hints.brands.length; b++) if (!/Not.?A.?Brand/i.test(hints.brands[b].brand)) names.push(hints.brands[b].brand + ' ' + hints.brands[b].version);
+    if (names.length) result.browser += ' [ch: ' + names.join(', ') + ']';
+  }
   if (!hints || !hints.getHighEntropyValues) return Promise.resolve();
   return hints.getHighEntropyValues(['model', 'platformVersion']).then(
     function (values) {

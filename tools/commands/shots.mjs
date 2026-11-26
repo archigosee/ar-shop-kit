@@ -19,7 +19,21 @@ Build first. Uses Chrome or Edge on this computer. It cannot test AR itself: onl
 export const PHONE = {
   viewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+  // Client hints as Chrome itself sends them; the page uses the "Google Chrome" brand to know it is not in an app.
+  userAgentMetadata: phoneHints('Google Chrome'),
 };
+
+/** The same phone inside an app's WebView that hides "; wv)" from its user agent (seen with Telegram). */
+export const PHONE_IN_APP = { ...PHONE, userAgentMetadata: phoneHints('Android WebView') };
+
+function phoneHints(brand) {
+  const brands = [{ brand: 'Chromium', version: '141' }, { brand, version: '141' }, { brand: 'Not=A?Brand', version: '24' }];
+  return { brands, platform: 'Android', platformVersion: '13', architecture: '', model: 'Pixel 7', mobile: true };
+}
+
+export async function phoneUserAgent(page, phone = PHONE) {
+  await page.setUserAgent(phone.userAgent, phone.userAgentMetadata);
+}
 
 export async function run(argv) {
   const { options } = parseArgs(argv);
@@ -43,6 +57,30 @@ export async function run(argv) {
     await page.$eval('#fit', (el) => el.scrollIntoView());
   };
 
+  // Keep the page from following the AR link (there is no AR app on a computer); the page then reports a failure.
+  const catchTaps = (page) =>
+    page.evaluateOnNewDocument(() => {
+      HTMLAnchorElement.prototype.click = function () {};
+    });
+  const tapArAndWait = (name) => async (page) => {
+    await page.waitForSelector('#ar-button:not([hidden])', { timeout: 10000 });
+    await page.click('#ar-button');
+    await page.waitForSelector(`[data-notice="${name}"]:not([hidden])`, { timeout: 10000 });
+    await page.$eval('.actions', (el) => el.scrollIntoView());
+  };
+
+  const fakeWebXr = async (page) => {
+    await page.$eval('model-viewer', (el) => {
+      el.style.position = 'fixed'; // WebXR's DOM overlay fills the screen
+      el.style.zIndex = '10';
+      el.style.background = '#8a8178'; // stands in for the camera picture
+      el.dispatchEvent(new CustomEvent('ar-status', { detail: { status: 'session-started' } }));
+      el.dispatchEvent(new CustomEvent('camera-change', { detail: { source: 'none' } }));
+    });
+    await new Promise((done) => setTimeout(done, 800));
+  };
+  const sofa = all.find((candidate) => candidate.category === 'sofa');
+
   const dbFile = path.join(os.tmpdir(), `ar-shots-${process.pid}.sqlite`);
   const db = openSqlite(dbFile);
   const { port, close } = await startServer({ root: DIRS.dist, db, port: 0 });
@@ -60,9 +98,18 @@ export async function run(argv) {
           { name: 'product-en', path: `/p/${product.code}/?lang=en`, wait: loaded },
           { name: 'product-sizes', path: `/p/${product.code}/?lang=en`, wait: loaded, click: '#size-toggle' },
           { name: 'product-desktop', path: `/p/${product.code}/?lang=en`, wait: loaded, desktop: true },
+          // Inside an app that hides itself (Telegram, seen on a real phone): after a failed AR tap, the Chrome button.
+          { name: 'product-in-app', path: `/p/${product.code}/?lang=en`, wait: loaded, phone: PHONE_IN_APP, setup: catchTaps, act: tapArAndWait('inAppAndroid') },
+          { name: 'product-in-app-am', path: `/p/${product.code}/`, wait: loaded, phone: PHONE_IN_APP, setup: catchTaps, act: tapArAndWait('inAppAndroid') },
+          // The WebXR overlay, faked by sending model-viewer's "session-started" (no AR on a computer):
+          // it checks the layout of banner, lines, footprint and hints, not how they look over a camera.
+          { name: 'product-ar-overlay', path: `/p/${product.code}/?lang=en`, wait: loaded, act: fakeWebXr, view: true },
+          { name: 'product-ar-overlay-am', path: `/p/${product.code}/`, wait: loaded, act: fakeWebXr, view: true },
           { name: 'product-fit', path: `/p/${product.code}/`, act: fill({ width: product.dimensionsCm.width - 10, depth: product.dimensionsCm.depth + 1 }), view: true },
         ]
       : []),
+    ...(sofa ? [{ name: 'product-sizes-sofa', path: `/p/${sofa.code}/?lang=en`, wait: loaded, click: '#size-toggle' }] : []),
+    ...(wall ? [{ name: 'product-ar-overlay-wall', path: `/p/${wall.code}/?lang=en`, wait: loaded, act: fakeWebXr, view: true }] : []),
     ...(wall ? [{ name: 'product-fit-wall', path: `/p/${wall.code}/?lang=en`, act: fill({ width: wall.dimensionsCm.width + 40, height: wall.dimensionsCm.height + 30 }), view: true }] : []),
     ...(flat ? [{ name: 'product-fit-flat', path: `/p/${flat.code}/?lang=en`, act: fill({ width: flat.dimensionsCm.depth + 10, depth: flat.dimensionsCm.width + 20 }), view: true }] : []),
     { name: 'census', path: '/census/', wait: "document.querySelector('#load-ok:not([hidden]), #load-bad:not([hidden])') !== null" },
@@ -84,8 +131,9 @@ export async function run(argv) {
         if (entry.desktop) await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
         else {
           await page.setViewport(PHONE.viewport);
-          await page.setUserAgent(PHONE.userAgent);
+          await phoneUserAgent(page, entry.phone);
         }
+        if (entry.setup) await entry.setup(page);
         await page.goto(base + entry.path, { waitUntil: 'load', timeout: 60000 });
         if (entry.wait) await page.waitForFunction(entry.wait, { timeout: 60000 });
         if (entry.click) {
