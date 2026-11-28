@@ -74,6 +74,55 @@ export function overlayPoints(center, size, options) {
   return points;
 }
 
+/* ------------------------------------------------ joystick and turn buttons */
+
+/** Below this share of the pad's radius the stick does nothing (a resting thumb). */
+export var STICK_DEAD = 0.15;
+/** Full stick = this many metres per second across the floor: slow enough to line up with a wall. */
+export var MOVE_SPEED = 0.5;
+/** Holding a turn button turns the product this many degrees per second. */
+export var TURN_SPEED_DEG = 60;
+
+/**
+ * Where the thumb is on the pad, as a stick position.
+ * dx, dy: pixels from the pad's centre (screen: right = +x, down = +y); radius: the pad's radius in pixels.
+ * Returns {x, y} inside the unit circle, y > 0 = pushed up (= away from you). Inside the dead zone: {0, 0};
+ * outside it the range is rescaled so movement starts gently instead of jumping.
+ */
+export function stickVector(dx, dy, radius) {
+  if (!(radius > 0)) return { x: 0, y: 0 };
+  var x = dx / radius;
+  var y = -dy / radius;
+  var length = Math.sqrt(x * x + y * y);
+  if (length <= STICK_DEAD) return { x: 0, y: 0 };
+  var clamped = Math.min(length, 1);
+  var scale = (clamped - STICK_DEAD) / (1 - STICK_DEAD) / length;
+  return { x: x * scale, y: y * scale };
+}
+
+function flat(x, z) {
+  var length = Math.sqrt(x * x + z * z);
+  return length < 1e-6 ? null : { x: x / length, z: z / length };
+}
+
+/**
+ * How far to slide the product across the floor this frame, in metres, relative to where the phone points.
+ * m: the AR camera's matrixWorld.elements (column-major: [0..2] right, [4..6] up, [8..10] backward).
+ * "Away from you" mixes the camera's forward and up directions flattened onto the floor, so it stays right
+ * whether the phone looks ahead (forward counts) or straight down at the floor (screen-up counts).
+ */
+export function floorStep(stick, m, speed, seconds) {
+  if (!stick || (!stick.x && !stick.y) || !(seconds > 0)) return { x: 0, z: 0 };
+  var right = flat(m[0], m[2]);
+  var away = flat(-m[8] + m[4], -m[10] + m[6]);
+  if (!right || !away) return { x: 0, z: 0 };
+  var step = speed * Math.min(seconds, 0.1); // a stalled frame must not throw the product across the room
+  return {
+    x: (right.x * stick.x + away.x * stick.y) * step,
+    z: (right.z * stick.x + away.z * stick.y) * step,
+  };
+}
+
 /** The shapes drawn between the points: names of the points, in order. */
 export var SHAPES = {
   lines: [

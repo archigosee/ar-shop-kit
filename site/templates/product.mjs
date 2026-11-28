@@ -124,9 +124,24 @@ ${demoBanner(shop)}
     </button>
     <span data-units hidden> ${t('cm')}</span>
     ${clearance ? html`<span data-clearance-label hidden>${tf('arClearance', { n: CLEARANCE_CM })}</span>` : ''}
-    <div id="ar-overlay" class="ar-overlay" aria-hidden="true">
-      <p class="ar-overlay__banner">${realSize}</p>
-      <div class="ar-overlay__hints">${hints.map((key) => html`<p>${t(key)}</p>`)}</div>
+    <div id="ar-overlay" class="ar-overlay">
+      <div class="ar-overlay__top">
+        <button id="ar-sizes" class="ar-toggle" type="button" aria-pressed="true">
+          <span class="when-on">${t('arHideSizes')}</span><span class="when-off">${t('arShowSizes')}</span>
+        </button>
+        <p class="ar-overlay__banner">${realSize}</p>
+        <div class="ar-overlay__hints">${hints.map((key) => html`<p>${t(key)}</p>`)}</div>
+      </div>
+      ${placement === 'wall' ? '' : html`<div class="ar-controls" id="ar-controls" hidden>
+        <div class="ar-stick interactive" id="ar-stick" role="application">
+          <span class="ar-stick__knob" id="ar-stick-knob"></span>
+          <span class="ar-stick__label">${t('arMove')}</span>
+        </div>
+        <div class="ar-turn">
+          <button class="ar-turn__btn" type="button" data-turn="1"><span aria-hidden="true">⟲</span><span class="sr-only">${t('arTurnLeft')}</span></button>
+          <button class="ar-turn__btn" type="button" data-turn="-1"><span aria-hidden="true">⟳</span><span class="sr-only">${t('arTurnRight')}</span></button>
+        </div>
+      </div>`}
     </div>
   </section>
 

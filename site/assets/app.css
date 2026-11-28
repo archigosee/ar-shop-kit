@@ -350,19 +350,147 @@ img {
 }
 
 /* Real-size banner and hints: only inside the WebXR room view (model-viewer's DOM overlay). */
-/* All text at the top: the bottom of the screen is where the floor, the footprint and the band are. */
 .ar-overlay {
   display: none;
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  left: 12px;
-  right: 64px; /* model-viewer's exit button is top right */
-  gap: 6px;
+  inset: 0;
   pointer-events: none;
 }
 
 .viewer.in-ar .ar-overlay {
+  display: block;
+}
+
+/* All text at the top: the middle of the screen is where the floor, the footprint and the band are. */
+.ar-overlay__top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 12px;
+  right: 64px; /* model-viewer's exit button is top right */
   display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.ar-overlay__top > p,
+.ar-overlay__hints {
+  justify-self: stretch;
+}
+
+.ar-toggle {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: rgb(20 18 15 / 0.78);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ar-toggle .when-off,
+.viewer.ar-sizes-off .ar-toggle .when-on {
+  display: none;
+}
+
+.viewer.ar-sizes-off .ar-toggle .when-off {
+  display: inline;
+}
+
+/* "Hide measurements": a clean view of the product in the room. */
+.viewer.in-ar.ar-sizes-off .dim,
+.viewer.in-ar.ar-sizes-off .dim-lines,
+.viewer.ar-sizes-off .ar-overlay__banner,
+.viewer.ar-sizes-off .ar-overlay__hints {
+  display: none;
+}
+
+/* Joystick (bottom left) and turn buttons (bottom right), floor products only. */
+.ar-controls {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.ar-controls[hidden] {
+  display: none;
+}
+
+.ar-stick {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: rgb(20 18 15 / 0.45);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ar-stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.ar-stick__label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -22px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 0 3px #000;
+  pointer-events: none;
+}
+
+.ar-turn {
+  display: flex;
+  gap: 12px;
+}
+
+.ar-turn__btn {
+  width: 60px;
+  height: 60px;
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: rgb(20 18 15 / 0.6);
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ar-turn__btn:active,
+.ar-turn__btn.is-held {
+  background: var(--accent);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .ar-overlay__banner,
