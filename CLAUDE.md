@@ -104,7 +104,8 @@ The 3D/AR viewer is Google's open-source `<model-viewer>` 4.4.0, copied from `no
 10. **Honesty in pages and reports:** never quote Western AR conversion statistics; the page cannot see inside
     Scene Viewer or Quick Look, so "AR opened" means "the phone left the page for its AR viewer".
 11. `dist/` is wiped on every build; never hand-edit it. The build refuses any output folder not named `dist`.
-12. Do not commit or push unless asked. Git repo on branch `main`, no remote.
+12. Do not commit or push unless asked. Git repo on branch `main`, remote `origin` =
+    https://github.com/archigosee/ar-shop-kit (private, created 2026-11-26).
 
 ## How to verify changes
 
@@ -169,6 +170,13 @@ unasked; never commit unasked.
   in i18n) + hints at the top (hints fade after 20 s). `#ar-before` shows banner + hints on the page when AR will be
   Scene Viewer / Quick Look. GLBs unchanged. Shots: `product-ar-overlay(-am)`, `-wall`, `product-sizes-sofa` (WebXR
   faked by dispatching `ar-status`). **76 tests pass.** Built for bete-3d.pages.dev, not deployed; untested in real AR.
+- **AR controls (2026-11-26, user's request).** In WebXR: "Hide/Show measurements" toggle (`#ar-sizes`, class
+  `ar-sizes-off` hides lines, labels, banner, hints); for floor products a joystick (`#ar-stick`, slides the product
+  on the floor relative to where the phone points) and hold-to-turn buttons. model-viewer has no public move API: the
+  page changes `arRenderer.goalPosition` / `goalYaw`, reached through the element's `Symbol(renderer)` getter
+  (internal of the shipped 4.4.0; `tests/arview.test.mjs` fails if an upgrade renames them; the page hides the controls
+  if not found). Taps on `<button>` / `.interactive` are ignored by model-viewer's XR select. Clock = `camera-change`
+  (fires every AR frame). Pure math `stickVector`, `floorStep` tested. Wall items: toggle only. **79 tests pass.**
 
 - **Telegram "noAr" bug (2026-11-26).** A real phone in Telegram's Android browser showed "noAr" (no TelegramWebview
   object, no "; wv)" in the UA). Now `site/assets/notice.js` (pure, `tests/notice.test.mjs`): `arNotice()` picks the

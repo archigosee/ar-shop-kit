@@ -11,7 +11,7 @@
 import { chromeIntentUrl, currentLang, device, initLang, track, xrSupport } from './common.js';
 import { checkFit, formatCm, parseCm } from './fit.js';
 import { arNotice } from './notice.js';
-import { CLEARANCE_CM, needsClearance, overlayPoints, SHAPES } from './arview.js';
+import { CLEARANCE_CM, floorStep, MOVE_SPEED, needsClearance, overlayPoints, SHAPES, stickVector, TURN_SPEED_DEG } from './arview.js';
 
 initLang();
 track('open');
@@ -95,6 +95,7 @@ function setup() {
   // The real-size banner and hints go inside the viewer, so WebXR shows them over the camera image.
   var overlay = document.getElementById('ar-overlay');
   if (overlay) viewer.appendChild(overlay);
+  setupArControls();
 
   viewer.addEventListener('load', onLoad);
   viewer.addEventListener('error', onError);
@@ -217,12 +218,15 @@ function onArStatus(event) {
       box.classList.add('ar-hints-done');
     }, 20000);
     drawWhenReady(0);
+    // The joystick needs model-viewer's AR internals; without them (another version) it stays hidden.
+    if (arControls && arInternals()) show(arControls);
     track('ar_open', { d: 'webxr' });
   } else if (status === 'object-placed') {
     track('ar_placed');
   } else if (status === 'not-presenting') {
     box.classList.remove('in-ar');
     clearTimeout(hintTimer);
+    releaseControls();
   } else if (status === 'failed') {
     track('ar_fail', { d: 'status' });
     arFailed();
@@ -235,6 +239,129 @@ function arFailed() {
     hide(arHint);
   }
   arUnavailable(true);
+}
+
+/* ------------------------------------------- room-view (WebXR) controls */
+
+/*
+ * Inside WebXR, model-viewer ignores taps on <button> and on elements with class "interactive"
+ * (ARRenderer onBeforeXRSelect), so these controls do not also move the product.
+ *
+ * model-viewer has no public way to move a placed product. Its AR renderer eases the product towards
+ * `goalPosition` / `goalYaw` every frame; the joystick and turn buttons change those two. This is an
+ * internal of model-viewer 4.4.0, which we ship ourselves (tests/arview.test.mjs checks the names are
+ * still in that file). If they are missing, arInternals() returns null and the controls stay hidden.
+ */
+var arControls = document.getElementById('ar-controls');
+var stickEl = document.getElementById('ar-stick');
+var knob = document.getElementById('ar-stick-knob');
+var stick = { x: 0, y: 0 };
+var stickPointer = null;
+var turning = 0; // +1 left, -1 right, 0 none
+var lastTick = 0;
+
+function arInternals() {
+  if (!viewer) return null;
+  try {
+    for (var proto = viewer; proto; proto = Object.getPrototypeOf(proto)) {
+      var symbols = Object.getOwnPropertySymbols(proto);
+      for (var i = 0; i < symbols.length; i++) {
+        if (String(symbols[i]) !== 'Symbol(renderer)') continue;
+        var ar = viewer[symbols[i]] && viewer[symbols[i]].arRenderer;
+        if (ar && ar.goalPosition && typeof ar.goalYaw === 'number') return ar;
+      }
+    }
+  } catch (e) {
+    /* fall through */
+  }
+  return null;
+}
+
+function setupArControls() {
+  var sizesButton = document.getElementById('ar-sizes');
+  if (sizesButton) {
+    sizesButton.addEventListener('click', function () {
+      var off = box.classList.toggle('ar-sizes-off');
+      sizesButton.setAttribute('aria-pressed', off ? 'false' : 'true');
+    });
+  }
+  if (!arControls) return;
+  stickEl.addEventListener('pointerdown', function (event) {
+    stickPointer = event.pointerId;
+    try {
+      stickEl.setPointerCapture(event.pointerId);
+    } catch (e) {
+      /* fine without capture */
+    }
+    moveStick(event);
+  });
+  stickEl.addEventListener('pointermove', function (event) {
+    if (event.pointerId === stickPointer) moveStick(event);
+  });
+  stickEl.addEventListener('pointerup', endStick);
+  stickEl.addEventListener('pointercancel', endStick);
+
+  var turns = arControls.querySelectorAll('[data-turn]');
+  for (var i = 0; i < turns.length; i++) {
+    turns[i].addEventListener('pointerdown', startTurn);
+    turns[i].addEventListener('pointerup', endTurn);
+    turns[i].addEventListener('pointercancel', endTurn);
+    turns[i].addEventListener('pointerleave', endTurn);
+  }
+  // model-viewer fires camera-change on every AR frame: that is our clock (no separate animation loop).
+  viewer.addEventListener('camera-change', tickControls);
+}
+
+function moveStick(event) {
+  var rect = stickEl.getBoundingClientRect();
+  var radius = rect.width / 2;
+  var dx = event.clientX - (rect.left + radius);
+  var dy = event.clientY - (rect.top + radius);
+  var length = Math.sqrt(dx * dx + dy * dy);
+  var limit = radius - knob.offsetWidth / 2;
+  var k = length > limit ? limit / length : 1;
+  knob.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
+  stick = stickVector(dx, dy, limit);
+}
+
+function endStick(event) {
+  if (event && event.pointerId !== stickPointer) return;
+  stickPointer = null;
+  stick = { x: 0, y: 0 };
+  knob.style.transform = '';
+}
+
+function startTurn(event) {
+  turning = Number(event.currentTarget.dataset.turn) || 0;
+  event.currentTarget.classList.add('is-held');
+}
+
+function endTurn(event) {
+  turning = 0;
+  event.currentTarget.classList.remove('is-held');
+}
+
+function releaseControls() {
+  endStick(null);
+  turning = 0;
+  lastTick = 0;
+  if (arControls) hide(arControls);
+}
+
+function tickControls() {
+  var now = Date.now();
+  var seconds = lastTick ? (now - lastTick) / 1000 : 0;
+  lastTick = now;
+  if (!box.classList.contains('in-ar') || (!stick.x && !stick.y && !turning)) return;
+  var ar = arInternals();
+  var scene = ar && ar.presentedScene;
+  if (!scene) return;
+  if (stick.x || stick.y) {
+    var step = floorStep(stick, scene.getCamera().matrixWorld.elements, MOVE_SPEED, seconds);
+    ar.goalPosition.x += step.x;
+    ar.goalPosition.z += step.z;
+  }
+  if (turning) ar.goalYaw += turning * TURN_SPEED_DEG * (Math.PI / 180) * Math.min(seconds, 0.1);
 }
 
 /* --------------------------------------------------- measurements in 3D */

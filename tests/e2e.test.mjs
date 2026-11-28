@@ -121,6 +121,16 @@ test('room-view overlay: size before Scene Viewer, footprint drawn, banner shown
   await page.$eval('model-viewer', (el) => el.dispatchEvent(new CustomEvent('ar-status', { detail: { status: 'session-started' } })));
   assert.equal(await page.$eval('.ar-overlay__banner', (el) => el.offsetParent !== null), true, 'shown in AR');
   assert.equal(await page.$eval('model-viewer #ar-overlay', (el) => !!el), true, 'the overlay lives inside the viewer (the WebXR DOM overlay)');
+
+  // The joystick shows only if the page found model-viewer's AR internals: this proves the lookup works.
+  if (product.placement !== 'wall') assert.equal(await page.$eval('#ar-controls', (el) => !el.hidden), true, 'joystick and turn buttons shown');
+  // "Hide measurements" clears lines, labels, banner and hints; tapping again brings them back.
+  await page.click('#ar-sizes');
+  assert.equal(await page.$eval('.ar-overlay__banner', (el) => el.offsetParent === null), true, 'banner hidden');
+  assert.equal(await page.$eval('.dim-lines', (el) => getComputedStyle(el).display), 'none');
+  assert.equal(await page.$eval('#ar-sizes', (el) => el.getAttribute('aria-pressed')), 'false');
+  await page.click('#ar-sizes');
+  assert.equal(await page.$eval('.ar-overlay__banner', (el) => el.offsetParent !== null), true, 'banner back');
   assert.deepEqual(page.errors, []);
   await page.close();
 });
