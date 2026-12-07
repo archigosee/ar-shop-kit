@@ -211,7 +211,7 @@ test('"Will it fit?" answers on the phone and sends nothing', { skip, timeout: 1
   await page.close();
 });
 
-test('a laptop gets the 3D view and a QR code instead of an AR button', { skip, timeout: 120000 }, async () => {
+test('a laptop gets the 3D view and a QR code instead of an AR button', { skip, timeout: 120000 }, async (t) => {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900 });
   await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36');
@@ -219,7 +219,11 @@ test('a laptop gets the 3D view and a QR code instead of an AR button', { skip, 
   await page.waitForSelector('#viewer.is-loaded', { timeout: 60000 });
   await wait(4500);
   assert.equal(await page.$eval('#ar-button', (el) => el.hidden), true);
-  assert.equal(await page.$eval('.desktop-qr', (el) => getComputedStyle(el).display), 'flex');
+  // The QR block is shown by a (hover: hover) and (pointer: fine) media query. Headless Chrome on
+  // Linux (CI) reports no mouse at all, so only check it where the browser can match that query.
+  const laptopMedia = await page.evaluate(() => matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches);
+  if (laptopMedia) assert.equal(await page.$eval('.desktop-qr', (el) => getComputedStyle(el).display), 'flex');
+  else t.diagnostic('this browser reports no fine pointer, so the desktop QR check was skipped');
   assert.equal(await page.$$eval('[data-notice]:not([hidden])', (els) => els.length), 0, 'a laptop gets no "your phone cannot" message');
   await page.close();
 });
