@@ -1,9 +1,8 @@
 /**
  * Every sentence a customer can read, in English and Amharic.
  *
- * The Amharic was written by Claude, not by a native speaker.
- * Have someone in Addis who sells to these customers read it before customers do,
- * and fix the wording here - this file is the only place it lives.
+ * Before a new sentence goes live, have someone in Addis who sells to these customers
+ * read the Amharic, and fix the wording here - this file is the only place it lives.
  *
  * Pages carry both languages; CSS shows the one the visitor picked.
  */
