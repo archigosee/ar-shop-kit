@@ -96,4 +96,4 @@ come in later stages. Until then their catalogue page promises only "see it and 
 ## Wording on the pages
 
 Every sentence customers read is in `site/i18n.mjs`, in English and Amharic, including the monthly report.
-The Amharic was written by Claude: have a native speaker who sells in Addis read it before customers do.
+Have someone who sells in Addis read new Amharic wording before customers see it.
